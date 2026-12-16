@@ -4,9 +4,9 @@ module Sumi
   Media = Struct.new(:name, :url, :path, keyword_init: true)
 
   class Page
-    attr_reader :slug, :url, :template, :children, :files, :parent, :body, :fields, :directory, :content_path, :sort_number
+    attr_reader :slug, :url, :template, :children, :drafts, :files, :parent, :body, :fields, :directory, :content_path, :sort_number
 
-    def initialize(fields:, body:, slug:, url:, template:, parent:, sort_number:, sort_name:, directory:, content_path:)
+    def initialize(fields:, body:, slug:, url:, template:, parent:, sort_number:, sort_name:, directory:, content_path:, draft: false)
       @fields = fields
       @body = body
       @slug = slug
@@ -17,8 +17,14 @@ module Sumi
       @sort_name = sort_name
       @directory = directory
       @content_path = content_path
+      @draft = draft
       @children = []
+      @drafts = []
       @files = []
+    end
+
+    def draft?
+      @draft
     end
 
     def title
@@ -34,6 +40,10 @@ module Sumi
 
     def add_child(page)
       @children << page
+    end
+
+    def add_draft(page)
+      @drafts << page
     end
 
     def add_file(file)
@@ -64,8 +74,11 @@ module Sumi
     def freeze_tree
       @children.sort_by!(&:sort_key)
       @children.freeze
+      @drafts.sort_by!(&:sort_key)
+      @drafts.freeze
       @files.freeze
       @children.each(&:freeze_tree)
+      @drafts.each(&:freeze_tree)
       self
     end
   end

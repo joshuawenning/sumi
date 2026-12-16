@@ -46,6 +46,8 @@ module Sumi
       @error_page = build_page(error_dir, parent: nil, url: nil) if error_dir
 
       if @home
+        # Top-level pages live next to home, so their drafts live in content/_drafts.
+        attach_drafts(@home, @content)
         @home.freeze_tree
         index(@home)
       else
@@ -119,7 +121,7 @@ module Sumi
     end
 
     def index(page)
-      return if page.url.nil?
+      return if page.url.nil? || page.draft?
 
       if @by_url.key?(page.url)
         raise ContentError, "Two pages resolve to #{page.url}"
@@ -129,7 +131,7 @@ module Sumi
       page.children.each { |child| index(child) }
     end
 
-    def build_page(dir, parent:, url:)
+    def build_page(dir, parent:, url:, draft: false)
       name = dir.basename.to_s
       number, slug = split_name(name)
       file = content_file(dir)
@@ -138,27 +140,49 @@ module Sumi
         fields: document.fields,
         body: document.body,
         slug: slug,
-        url: url,
+        url: draft ? nil : url,
         template: file.basename(".md").to_s,
         parent: parent,
         sort_number: number,
         sort_name: name,
         directory: dir,
-        content_path: file
+        content_path: file,
+        draft: draft
       )
-      parent&.add_child(page)
+      if draft
+        parent&.add_draft(page)
+      else
+        parent&.add_child(page)
+      end
 
       media_files(dir).each do |media|
         filename = media.basename.to_s
-        page.add_file(Media.new(name: filename, url: join_url(url, filename), path: media))
+        page.add_file(Media.new(name: filename, url: media_url(page.url, filename), path: media))
       end
 
       child_directories(dir).each do |child|
         child_slug = slug_for(child.basename.to_s)
-        build_page(child, parent: page, url: join_url(url, child_slug))
+        child_url = draft ? nil : join_url(page.url, child_slug)
+        build_page(child, parent: page, url: child_url, draft: draft)
       end
+      attach_drafts(page, dir)
 
       page
+    end
+
+    def attach_drafts(page, dir)
+      drafts = dir.join("_drafts")
+      return unless drafts.directory? && !drafts.symlink?
+
+      child_directories(drafts).each do |child|
+        build_page(child, parent: page, url: nil, draft: true)
+      end
+    end
+
+    def media_url(page_url, filename)
+      return if page_url.nil?
+
+      join_url(page_url, filename)
     end
 
     def content_file(dir)
@@ -186,7 +210,7 @@ module Sumi
     end
 
     def child_directories(dir)
-      dir.children.select { |child| child.directory? && !child.symlink? && !child.basename.to_s.start_with?(".") }
+      dir.children.select { |child| child.directory? && !child.symlink? && !child.basename.to_s.start_with?(".") && child.basename.to_s != "_drafts" }
     end
 
     def split_name(name)

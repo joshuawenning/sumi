@@ -65,6 +65,30 @@ class SiteTest < Minitest::Test
     assert_equal "Hello", page["intro"]
   end
 
+  def test_drafts_stay_out_of_the_url_tree
+    @root = Sumi::Fixture.site do |site|
+      site.page("home/home", "Welcome.")
+      site.page("1_notes/notes", "Notes.")
+      site.page("1_notes/_drafts/secret/note", "Hidden.")
+      site.page("_drafts/workshop/default", "Workshop.")
+      site.file("content/1_notes/_drafts/secret/portrait.svg", "<svg></svg>")
+    end
+
+    site = Sumi::Site.load(@root)
+    notes = site.find("/notes")
+
+    assert_nil site.find("/notes/secret")
+    assert_nil site.find("/workshop")
+    assert_nil site.find("/_drafts")
+    assert_nil site.file_at("/notes/secret/portrait.svg")
+    refute_includes site.home.children.map(&:slug), "workshop"
+    refute_includes notes.children.map(&:slug), "secret"
+    assert_equal ["secret"], notes.drafts.map(&:slug)
+    assert notes.drafts.first.draft?
+    assert_equal "Hidden.", notes.drafts.first.body.strip
+    assert_equal ["workshop"], site.home.drafts.map(&:slug)
+  end
+
   def test_refuses_two_pages_with_the_same_url
     @root = Sumi::Fixture.site do |site|
       site.page("home/home", "Welcome.")

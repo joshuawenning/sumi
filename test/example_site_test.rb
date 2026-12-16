@@ -84,6 +84,14 @@ class ExampleSiteTest < Minitest::Test
     assert_includes body, 'href="/panel/pages/notes/a-leaf"'
   end
 
+  def test_a_draft_is_not_on_the_public_site
+    status, _headers, body = get("/notes/another-leaf")
+
+    assert_equal 404, status
+    refute_includes body, "This note is a draft."
+    refute_includes get("/")[2], "Another leaf"
+  end
+
   def test_an_unknown_url_renders_the_error_page
     status, _headers, body = get("/missing")
 
