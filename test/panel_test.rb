@@ -201,6 +201,166 @@ class PanelTest < Minitest::Test
     assert File.directory?(@root.join("content/home"))
   end
 
+  def test_a_new_page_starts_as_a_draft
+    _status, _headers, body = get("/panel/new")
+
+    assert_includes body, 'selected value="draft"'
+
+    status, headers, _body = post("/panel/new", {
+      "order" => "4",
+      "parent" => "/notes",
+      "slug" => "second-leaf",
+      "status" => "draft",
+      "template" => "note",
+      "title" => "Second"
+    })
+
+    assert_equal 303, status
+    assert_equal "/panel/pages/notes/drafts/second-leaf?saved=1", headers["location"]
+    assert File.file?(@root.join("content/1_notes/_drafts/second-leaf/note.md"))
+    refute File.exist?(@root.join("content/1_notes/4_second-leaf"))
+    assert_equal 404, get("/notes/second-leaf")[0]
+
+    _status, _headers, editor = get("/panel/pages/notes/drafts/second-leaf")
+    assert_includes editor, "This page is a draft."
+    assert_includes editor, "content/1_notes/_drafts/second-leaf/note.md"
+    assert_includes editor, 'action="/panel/pages/notes/drafts/second-leaf/publish"'
+    assert_includes get("/panel")[2], 'href="/panel/pages/notes/drafts/second-leaf"'
+  end
+
+  def test_saving_a_draft_writes_its_file_and_leaves_it_unpublished
+    post("/panel/new", {
+      "parent" => "/",
+      "slug" => "workshop",
+      "status" => "draft",
+      "template" => "default",
+      "title" => "Workshop"
+    })
+
+    status, headers, _body = post("/panel/pages/home/drafts/workshop", {
+      "body" => "Still private.",
+      "fields" => { "title" => "Workshop notes" }
+    })
+
+    assert_equal 303, status
+    assert_equal "/panel/pages/home/drafts/workshop?saved=1", headers["location"]
+    document = Sumi::Document.read(@root.join("content/_drafts/workshop/default.md"))
+    assert_equal "Workshop notes", document.fields["title"]
+    assert_includes document.body, "Still private."
+    assert_equal 404, get("/workshop")[0]
+    assert_includes get("/panel/pages/home/drafts/workshop?saved=1")[2], "Saved."
+  end
+
+  def test_publishing_a_draft_moves_the_folder_into_the_site
+    post("/panel/new", {
+      "parent" => "/notes",
+      "slug" => "second-leaf",
+      "status" => "draft",
+      "template" => "note",
+      "title" => "Second"
+    })
+
+    status, headers, _body = post("/panel/pages/notes/drafts/second-leaf/publish", { "order" => "2" })
+
+    assert_equal 303, status
+    assert_equal "/panel/pages/notes/second-leaf?published=1", headers["location"]
+    assert File.file?(@root.join("content/1_notes/2_second-leaf/note.md"))
+    refute File.exist?(@root.join("content/1_notes/_drafts"))
+    assert_equal 200, get("/notes/second-leaf")[0]
+    assert_includes get("/panel/pages/notes/second-leaf?published=1")[2], "Published."
+  end
+
+  def test_publishing_refuses_to_replace_a_folder
+    post("/panel/new", {
+      "parent" => "/notes",
+      "slug" => "a-leaf",
+      "status" => "draft",
+      "template" => "note",
+      "title" => "Hidden leaf"
+    })
+
+    status, _headers, body = post("/panel/pages/notes/drafts/a-leaf/publish", { "order" => "" })
+
+    assert_equal 422, status
+    assert_includes body, "already there"
+    assert File.file?(@root.join("content/1_notes/_drafts/a-leaf/note.md"))
+    assert_includes get("/notes/a-leaf")[2], "A leaf."
+  end
+
+  def test_unpublishing_moves_the_folder_into_drafts
+    assert_includes get("/panel/pages/notes")[2], 'action="/panel/pages/notes/unpublish"'
+
+    status, headers, _body = post("/panel/pages/notes/unpublish", {})
+
+    assert_equal 303, status
+    assert_equal "/panel/pages/home/drafts/notes?unpublished=1", headers["location"]
+    assert File.file?(@root.join("content/_drafts/notes/notes.md"))
+    assert File.file?(@root.join("content/_drafts/notes/a-leaf/note.md"))
+    refute File.exist?(@root.join("content/1_notes"))
+    assert_equal 404, get("/notes")[0]
+    assert_equal 404, get("/notes/a-leaf")[0]
+    assert_includes get("/panel/pages/home/drafts/notes?unpublished=1")[2], "Unpublished."
+  end
+
+  def test_a_page_inside_a_draft_stays_off_the_site
+    post("/panel/pages/notes/unpublish", {})
+
+    status, _headers, body = get("/panel/pages/home/drafts/notes/a-leaf")
+
+    assert_equal 200, status
+    assert_includes body, "This page is a draft."
+    refute_includes body, ">Publish<"
+
+    status, _headers, body = post("/panel/pages/home/drafts/notes/a-leaf/publish", { "order" => "" })
+
+    assert_equal 422, status
+    assert_includes body, "Publish the parent page first."
+    assert_equal 404, get("/notes/a-leaf")[0]
+  end
+
+  def test_publishing_a_parent_brings_its_pages_back
+    post("/panel/pages/notes/unpublish", {})
+    post("/panel/pages/home/drafts/notes/publish", { "order" => "3" })
+
+    assert File.file?(@root.join("content/3_notes/a-leaf/note.md"))
+    assert_includes get("/notes/a-leaf")[2], "A leaf."
+  end
+
+  def test_refuses_to_unpublish_home_and_the_error_page
+    home = get("/panel/pages/home")
+    error = get("/panel/pages/error")
+
+    refute_includes home[2], ">Unpublish<"
+    refute_includes error[2], ">Unpublish<"
+
+    status, _headers, body = post("/panel/pages/home/unpublish", {})
+    assert_equal 422, status
+    assert_includes body, "home page stays"
+
+    status, _headers, body = post("/panel/pages/error/unpublish", {})
+    assert_equal 422, status
+    assert_includes body, "error page stays"
+    assert File.directory?(@root.join("content/home"))
+    assert File.directory?(@root.join("content/error"))
+  end
+
+  def test_removing_a_draft_deletes_its_folder
+    post("/panel/new", {
+      "parent" => "/notes",
+      "slug" => "second-leaf",
+      "status" => "draft",
+      "template" => "note",
+      "title" => "Second"
+    })
+
+    status, headers, _body = post("/panel/pages/notes/drafts/second-leaf/delete", {})
+
+    assert_equal 303, status
+    assert_equal "/panel/pages/notes?removed=1", headers["location"]
+    refute File.exist?(@root.join("content/1_notes/_drafts/second-leaf"))
+    assert_includes get("/panel/pages/notes?removed=1")[2], "Removed."
+  end
+
   def test_unknown_panel_page_is_not_the_public_error_page
     status, _headers, body = get("/panel/pages/missing")
 

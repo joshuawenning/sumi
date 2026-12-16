@@ -43,10 +43,20 @@ module Sumi
         suffix = page_suffix
         return not_found unless suffix
 
+        if (match = suffix.match(/\A(.+)\/drafts\/(.+)\z/))
+          return route_draft(method, match[1], match[2])
+        end
+
         if (target = suffix[/\A(.+)\/delete\z/, 1])
           return not_found if target.empty?
 
           return method == "POST" ? destroy_page(target) : confirm_destroy(target)
+        end
+
+        if (target = suffix[/\A(.+)\/unpublish\z/, 1])
+          return not_found if target.empty? || method != "POST"
+
+          return unpublish_page(target)
         end
 
         method == "POST" ? save_page(suffix) : show_page(suffix)
@@ -119,8 +129,10 @@ module Sumi
         heading: page.title,
         notice: alert ? nil : notice,
         order: order.nil? ? page.sort_number&.to_s.to_s : order,
+        page: page,
         show_order: movable?(page),
         status: status,
+        unpublish_path: unpublishable?(page) ? "#{edit_path(page)}/unpublish" : nil,
         values: values || display_values(blueprint, page.fields),
         view_url: page.url
       ))
@@ -152,6 +164,7 @@ module Sumi
         "order" => "",
         "parent" => params["parent"].to_s,
         "slug" => "",
+        "status" => "draft",
         "template" => page_templates.first.to_s,
         "title" => ""
       }
@@ -171,13 +184,16 @@ module Sumi
         "order" => params["order"].to_s.strip,
         "parent" => params["parent"].to_s,
         "slug" => params["slug"].to_s.strip,
+        "status" => params["status"].to_s.strip,
         "template" => params["template"].to_s,
         "title" => params["title"].to_s
       }
+      draft["status"] = "published" if draft["status"].empty?
       title = draft["title"].strip
       errors = []
       errors << "Give the page a title." if title.empty?
       errors << "Use lowercase letters, numbers, and hyphens for the address." unless draft["slug"].match?(SLUG)
+      errors << "Choose published or draft." unless %w[published draft].include?(draft["status"])
       blueprint = site.blueprints[draft["template"]]
       errors << "Choose a template." if blueprint.nil? || draft["template"] == "site"
       parent = locate_parent(draft["parent"])
@@ -186,13 +202,19 @@ module Sumi
       errors << order_error if order_error
 
       folder = nil
+      parent_page = nil
       if errors.empty?
         directory, parent_page = parent
         if directory == content_root && %w[home error].include?(draft["slug"])
           errors << "That address is already used by the site."
         end
-        name = number.nil? ? draft["slug"] : "#{number}_#{draft["slug"]}"
-        folder = directory.join(name)
+        name = if draft["status"] == "draft" || number.nil?
+          draft["slug"]
+        else
+          "#{number}_#{draft["slug"]}"
+        end
+        folder_dir = draft["status"] == "draft" ? drafts_directory_for(directory, parent_page) : directory
+        folder = folder_dir.join(name)
         errors << "A folder named #{name} is already there." if folder.exist?
       end
 
@@ -209,8 +231,12 @@ module Sumi
         return show_new(alert: message, draft: draft)
       end
 
-      url = parent_page.url == "/" ? "/#{draft["slug"]}" : "#{parent_page.url}/#{draft["slug"]}"
-      redirect("/panel/pages#{url}?saved=1")
+      if draft["status"] == "draft"
+        redirect("#{edit_path_for(parent_page, draft["slug"])}?saved=1")
+      else
+        url = parent_page.url == "/" ? "/#{draft["slug"]}" : "#{parent_page.url}/#{draft["slug"]}"
+        redirect("/panel/pages#{url}?saved=1")
+      end
     end
 
     def confirm_destroy(suffix)
@@ -221,7 +247,7 @@ module Sumi
       render("delete", form_assigns(
         action: "#{edit_path(page)}/delete",
         cancel: edit_path(page),
-        child_count: count_children(page),
+        child_count: count_descendants(page),
         current: current_for(page),
         file: relative(page.directory),
         heading: page.title
@@ -240,7 +266,7 @@ module Sumi
         action: "#{edit_path(page)}/delete",
         alert: error.message,
         cancel: edit_path(page),
-        child_count: count_children(page),
+        child_count: count_descendants(page),
         current: current_for(page),
         file: relative(page.directory),
         heading: page.title,
@@ -252,6 +278,182 @@ module Sumi
       show_page("home", alert: "The home page stays. It is the front of the site.", status: 422)
     end
 
+    def route_draft(method, parent_suffix, rest)
+      if (target = rest[/\A(.+)\/delete\z/, 1])
+        return not_found if target.empty?
+
+        return method == "POST" ? destroy_draft(parent_suffix, target) : confirm_destroy_draft(parent_suffix, target)
+      end
+      if (target = rest[/\A(.+)\/publish\z/, 1])
+        return not_found if target.empty? || method != "POST"
+
+        return publish_draft(parent_suffix, target)
+      end
+
+      method == "POST" ? save_draft(parent_suffix, rest) : show_draft(parent_suffix, rest)
+    end
+
+    def show_draft(parent_suffix, draft_path, alert: nil, values: nil, body: nil, status: 200)
+      page = find_draft(parent_suffix, draft_path)
+      return not_found unless page
+
+      blueprint = site.blueprint_for(page.template)
+      return missing_blueprint(page.title, "pages") unless blueprint
+
+      render("form", form_assigns(
+        action: edit_path(page),
+        alert: alert,
+        blueprint: blueprint,
+        body: body.nil? ? page.body : body,
+        current: "pages",
+        delete_path: "#{edit_path(page)}/delete",
+        draft: true,
+        extras: extra_fields(blueprint, page.fields),
+        file: relative(page.content_path),
+        heading: page.title,
+        notice: alert ? nil : notice,
+        page: page,
+        publish_path: page.parent&.draft? ? nil : "#{edit_path(page)}/publish",
+        status: status,
+        values: values || display_values(blueprint, page.fields)
+      ))
+    end
+
+    def save_draft(parent_suffix, draft_path)
+      page = find_draft(parent_suffix, draft_path)
+      return not_found unless page
+
+      blueprint = site.blueprint_for(page.template)
+      return missing_blueprint(page.title, "pages") unless blueprint
+
+      fields = merge_fields(blueprint, page.fields)
+      body = blueprint.body ? submitted_body : page.body
+      write_file(page.content_path, fields, body)
+      redirect("#{edit_path(page)}?saved=1")
+    rescue ContentError => error
+      show_draft(parent_suffix, draft_path, alert: error.message, body: body, status: 422, values: display_values(blueprint, fields))
+    end
+
+    def publish_draft(parent_suffix, draft_path)
+      page = find_draft(parent_suffix, draft_path)
+      return not_found unless page
+      if page.parent&.draft?
+        return show_draft(parent_suffix, draft_path, alert: "Publish the parent page first.", status: 422)
+      end
+
+      number, message = parse_order(params["order"].to_s.strip)
+      if message
+        return show_draft(parent_suffix, draft_path, alert: message, status: 422)
+      end
+
+      directory = publish_directory(page)
+      if directory == content_root && %w[home error].include?(page.slug)
+        return show_draft(parent_suffix, draft_path, alert: "That address is already used by the site.", status: 422)
+      end
+
+      name = number.nil? ? page.slug : "#{number}_#{page.slug}"
+      destination = directory.join(name)
+      if destination.exist?
+        return show_draft(parent_suffix, draft_path, alert: "A folder named #{name} is already there.", status: 422)
+      end
+
+      drafts_dir = page.directory.parent
+      page.directory.rename(destination)
+      remove_empty_drafts(drafts_dir)
+      url = page.parent.url == "/" ? "/#{page.slug}" : "#{page.parent.url}/#{page.slug}"
+      redirect("/panel/pages#{url}?published=1")
+    rescue ContentError => error
+      show_draft(parent_suffix, draft_path, alert: error.message, status: 422)
+    end
+
+    def confirm_destroy_draft(parent_suffix, draft_path)
+      page = find_draft(parent_suffix, draft_path)
+      return not_found unless page
+
+      render("delete", form_assigns(
+        action: "#{edit_path(page)}/delete",
+        cancel: edit_path(page),
+        child_count: count_descendants(page),
+        current: "pages",
+        file: relative(page.directory),
+        heading: page.title
+      ))
+    end
+
+    def destroy_draft(parent_suffix, draft_path)
+      page = find_draft(parent_suffix, draft_path)
+      return not_found unless page
+
+      parent = page.parent
+      remove_directory(page.directory)
+      redirect("#{edit_path(parent)}?removed=1")
+    rescue ContentError => error
+      show_draft(parent_suffix, draft_path, alert: error.message, status: 422)
+    end
+
+    def unpublish_page(suffix)
+      page = editable(suffix)
+      return not_found unless page
+      return show_page(suffix, alert: "The home page stays. It is the front of the site.", status: 422) if page.url == "/"
+      return show_page(suffix, alert: "The error page stays.", status: 422) if page.url.nil?
+
+      directory = drafts_directory_for(page.directory.parent, page.parent)
+      destination = directory.join(page.slug)
+      if destination.exist?
+        return show_page(suffix, alert: "A draft named #{page.slug} is already there.", status: 422)
+      end
+
+      directory.mkpath
+      page.directory.rename(destination)
+      redirect("#{edit_path_for(page.parent, page.slug)}?unpublished=1")
+    end
+
+    def find_draft(parent_suffix, draft_path)
+      parent = editable(parent_suffix)
+      return unless parent
+
+      segments = draft_path.split("/")
+      return if segments.empty? || segments.any? { |segment| segment.empty? || segment == ".." }
+
+      page = parent.drafts.find { |draft| draft.slug == segments.first }
+      segments.drop(1).each do |segment|
+        return unless page
+
+        page = page.drafts.find { |draft| draft.slug == segment }
+      end
+      page
+    end
+
+    def drafts_directory_for(directory, parent_page)
+      if parent_page.url == "/" && directory == content_root
+        content_root.join("_drafts")
+      else
+        directory.join("_drafts")
+      end
+    end
+
+    def publish_directory(page)
+      drafts_dir = page.directory.parent
+      return content_root if drafts_dir.basename.to_s == "_drafts" && drafts_dir.parent == content_root
+
+      drafts_dir.parent
+    end
+
+    def edit_path_for(parent, slug)
+      "/panel/pages/#{parent_suffix(parent)}/drafts/#{slug}"
+    end
+
+    def parent_suffix(page)
+      return "home" if page.nil? || page.url == "/"
+      return "error" if page.url.nil?
+
+      page.url.delete_prefix("/")
+    end
+
+    def unpublishable?(page)
+      page.url && page.url != "/" && !page.draft?
+    end
+
     def editable(suffix)
       case suffix
       when "home" then site.home
@@ -261,10 +463,23 @@ module Sumi
     end
 
     def edit_path(page)
+      return draft_panel_path(page) if page.draft?
       return "/panel/pages/home" if page.url == "/"
       return "/panel/pages/error" if page.url.nil?
 
       "/panel/pages#{page.url}"
+    end
+
+    def draft_panel_path(page)
+      ancestor = page.parent
+      ancestor = ancestor.parent while ancestor&.draft?
+      slugs = []
+      current = page
+      while current && current != ancestor
+        slugs.unshift(current.slug)
+        current = current.parent
+      end
+      "/panel/pages/#{parent_suffix(ancestor)}/drafts/#{slugs.join("/")}"
     end
 
     def current_for(page)
@@ -328,6 +543,8 @@ module Sumi
 
     def notice
       return "Saved." if params["saved"] == "1"
+      return "Published." if params["published"] == "1"
+      return "Unpublished." if params["unpublished"] == "1"
       return "Removed." if params["removed"] == "1"
 
       nil
@@ -391,8 +608,16 @@ module Sumi
       choices
     end
 
-    def count_children(page)
-      page.children.sum { |child| 1 + count_children(child) }
+    def count_descendants(page)
+      (page.children + page.drafts).sum { |child| 1 + count_descendants(child) }
+    end
+
+    def remove_empty_drafts(directory)
+      return unless directory.basename.to_s == "_drafts"
+      return unless directory.directory? && !directory.symlink?
+      return unless directory.children.empty?
+
+      directory.rmdir
     end
 
     def remove_directory(directory)
@@ -567,13 +792,52 @@ module Sumi
       end
 
       def page_item(page)
-        href = page.url == "/" ? "/panel/pages/home" : "/panel/pages#{page.url}"
+        href = edit_href(page)
         title = escape(page.title)
-        url = page.url ? %(<span class="panel-url">#{escape(page.url)}</span>) : ""
+        url = if page.draft?
+          %(<span class="panel-url">Draft</span>)
+        elsif page.url
+          %(<span class="panel-url">#{escape(page.url)}</span>)
+        else
+          ""
+        end
         view = page.url ? %(<a class="panel-view" href="#{escape(page.url)}">View</a>) : ""
         add = page.url ? %(<a class="panel-view" href="/panel/new?parent=#{escape(page.url)}">Add</a>) : ""
         children = tree(page.children)
-        %(<li class="panel-page"><a class="panel-page-link" href="#{escape(href)}">#{title}</a>#{url}#{view}#{add}#{children}</li>)
+        %(<li class="panel-page"><a class="panel-page-link" href="#{escape(href)}">#{title}</a>#{url}#{view}#{add}#{children}#{draft_list(page)}</li>)
+      end
+
+      def draft_list(page)
+        return "" if page.drafts.nil? || page.drafts.empty?
+
+        items = page.drafts.map { |draft| page_item(draft) }.join
+        list = %(<ul class="panel-pages">#{items}</ul>)
+        return %(<div class="panel-drafts">#{list}</div>) if page.draft?
+
+        %(<div class="panel-drafts"><p class="panel-drafts-label">Drafts</p>#{list}</div>)
+      end
+
+      def edit_href(page)
+        return "/panel/pages/home" if page.url == "/"
+        return "/panel/pages/error" if page.url.nil? && !page.draft?
+        return "/panel/pages#{page.url}" if page.url
+
+        ancestor = page.parent
+        ancestor = ancestor.parent while ancestor&.draft?
+        slugs = []
+        current = page
+        while current && current != ancestor
+          slugs.unshift(current.slug)
+          current = current.parent
+        end
+        parent = if ancestor.nil? || ancestor.url == "/"
+          "home"
+        elsif ancestor.url.nil?
+          "error"
+        else
+          ancestor.url.delete_prefix("/")
+        end
+        "/panel/pages/#{parent}/drafts/#{slugs.join("/")}"
       end
 
       def escape(value)

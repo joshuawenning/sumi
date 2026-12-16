@@ -249,6 +249,19 @@
   margin-block-start: 2rem;
 }
 
+.panel-drafts {
+  flex-basis: 100%;
+  margin-block-start: .35rem;
+  margin-inline-start: 1rem;
+}
+
+.panel-drafts-label {
+  color: #433e38;
+  font-size: .875rem;
+  margin-block: 0 .15rem;
+  margin-inline: 0;
+}
+
 .panel-delete-link {
   color: #8c2f2f;
 }

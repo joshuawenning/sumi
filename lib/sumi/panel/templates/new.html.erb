@@ -33,7 +33,15 @@
     <div class="field">
       <label class="field-label" for="field-order">Order</label>
       <input class="field-control" id="field-order" name="order" type="text" value="<%= @draft["order"] %>">
-      <p class="field-help">Optional. A number sorts this page beside its siblings. It is not part of the address.</p>
+      <p class="field-help">Optional. A number sorts a published page beside its siblings. It is not part of the address.</p>
+    </div>
+    <div class="field">
+      <label class="field-label" for="field-status">Status</label>
+      <select class="field-control" id="field-status" name="status">
+        <option<% if @draft["status"] == "draft" %> selected<% end %> value="draft">Draft</option>
+        <option<% if @draft["status"] == "published" %> selected<% end %> value="published">Published</option>
+      </select>
+      <p class="field-help">A draft stays in the folder and off the public site until you publish it.</p>
     </div>
     <div class="form-actions">
       <button class="button" type="submit">Add page</button>

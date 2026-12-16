@@ -14,6 +14,7 @@
         <a class="panel-view" href="/">View</a>
         <a class="panel-view" href="/panel/new?parent=/">Add</a>
         <%== tree(@site.home.children) %>
+        <%== draft_list(@site.home) %>
       </li>
     </ul>
   <% else %>

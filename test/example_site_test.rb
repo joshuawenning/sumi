@@ -80,8 +80,11 @@ class ExampleSiteTest < Minitest::Test
 
     assert_equal 200, status
     assert_includes body, "A leaf"
+    assert_includes body, "Another leaf"
     assert_includes body, 'href="/panel/assets/panel.css"'
     assert_includes body, 'href="/panel/pages/notes/a-leaf"'
+    assert_includes body, 'href="/panel/pages/notes/drafts/another-leaf"'
+    refute_includes body, 'href="/notes/another-leaf"'
   end
 
   def test_a_draft_is_not_on_the_public_site

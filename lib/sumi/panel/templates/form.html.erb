@@ -7,6 +7,9 @@
   <% if @alert %>
     <p class="notice notice-error" role="alert"><%= @alert %></p>
   <% end %>
+  <% if @draft %>
+    <p class="field-help">This page is a draft. It is not on the public site.</p>
+  <% end %>
   <form action="<%= @action %>" method="post">
     <% @blueprint.fields.each do |field| %>
       <div class="field">
@@ -38,6 +41,28 @@
       <% end %>
     </div>
   </form>
+  <% if @publish_path %>
+    <form action="<%= @publish_path %>" method="post">
+      <div class="field">
+        <label class="field-label" for="field-publish-order">Order</label>
+        <input class="field-control" id="field-publish-order" name="order" type="text" value="">
+        <p class="field-help">Optional. A number sorts this page beside its siblings. It is not part of the address.</p>
+      </div>
+      <div class="form-actions">
+        <button class="button" type="submit">Publish</button>
+      </div>
+    </form>
+  <% end %>
+  <% if @unpublish_path %>
+    <form action="<%= @unpublish_path %>" method="post">
+      <div class="form-actions">
+        <button class="button button-quiet" type="submit">Unpublish</button>
+      </div>
+    </form>
+  <% end %>
+  <% if @page && !@page.drafts.empty? %>
+    <%== draft_list(@page) %>
+  <% end %>
   <% if @delete_path %>
     <p class="panel-delete"><a class="panel-delete-link" href="<%= @delete_path %>">Delete this page</a></p>
   <% end %>

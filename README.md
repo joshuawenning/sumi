@@ -27,6 +27,9 @@ content/
     home.md
   1_notes/
     notes.md
+    _drafts/
+      another-leaf/
+        note.md
     a-leaf/
       note.md
 site/
@@ -80,18 +83,21 @@ Sumi reads the directory on each request, so editing a file and refreshing is th
 
 ## Panel
 
-Open `/panel` to edit the site. The panel writes the same files a text editor writes: YAML front matter and a Markdown body, shaped by the blueprint with the template's name. It is not a second store. There are no drafts and no accounts.
+Open `/panel` to edit the site. The panel writes the same files a text editor writes: YAML front matter and a Markdown body, shaped by the blueprint with the template's name. It is not a second store. There is no account system.
+
+A draft is that same folder, kept in `_drafts` beside its parent. It has no public URL. Publishing moves the folder into the public tree, and an optional number sets its order. Unpublishing moves it back into `_drafts` and drops the number. A page inside an unpublished folder stays off the site until that parent is published. Listed and unlisted pages are still a number prefix on the folder.
 
 An editor can:
 
-- see the pages in folder order
+- see the pages in folder order, with drafts listed under their parent
 - change a page's fields and body, then save that file
 - change the fields in `content/site.md`
-- add a page, which creates a folder and a content file named for its template
-- give that folder a number to set its order, without putting the number in the address
+- add a page, as a draft or a published page, which creates a folder and a content file named for its template
+- give a published folder a number to set its order, without putting the number in the address
+- publish a draft, or unpublish a page
 - remove a page, which deletes that folder
 
-`/panel/pages/about` edits `content/2_about/about.md`. `/panel/site` edits the site file. A page with no blueprint of its own, such as the garden, uses `default.yml`.
+`/panel/pages/about` edits `content/2_about/about.md`. `/panel/pages/notes/drafts/another-leaf` edits the draft under Notes. `/panel/site` edits the site file. A page with no blueprint of its own, such as the garden, uses `default.yml`.
 
 ## Tests
 
