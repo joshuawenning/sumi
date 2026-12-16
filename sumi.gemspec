@@ -6,7 +6,7 @@ Gem::Specification.new do |spec|
   spec.authors = ["Joshua Wenning"]
   spec.email = ["joshuawenning@gmail.com"]
   spec.summary = "A flat-file site framework for Ruby."
-  spec.description = "Sumi reads a directory of content and HTML+ERB templates and serves the site as a Rack application."
+  spec.description = "Sumi reads a directory of content, YAML blueprints, and HTML+ERB templates and serves the site as a Rack application."
   spec.homepage = "https://github.com/joshuawenning/sumi"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.2"

@@ -43,6 +43,38 @@ class ExampleSiteTest < Minitest::Test
     assert_includes body, 'href="/notes"'
   end
 
+  def test_blueprints_match_the_content_files
+    root = Pathname(File.expand_path("../example", __dir__))
+    site = Sumi::Site.load(root)
+
+    Dir.glob(root.join("content/**/*.md")).each do |file|
+      path = Pathname(file)
+      document = Sumi::Document.read(path)
+      name = path.basename(".md").to_s
+      blueprint = site.blueprint_for(name)
+      expected = site.blueprints.key?(name) ? name : "default"
+
+      assert blueprint, name
+      assert_equal expected, blueprint.name, name
+      assert_equal document.fields.keys, blueprint.fields.map(&:name), name
+      if document.body.strip.empty?
+        assert_nil blueprint.body, name
+      else
+        assert_equal "markdown", blueprint.body.type, name
+      end
+    end
+  end
+
+  def test_each_template_has_a_blueprint_with_its_name
+    root = Pathname(File.expand_path("../example", __dir__))
+    site = Sumi::Site.load(root)
+
+    Dir.glob(root.join("site/templates/*.html.erb")).each do |file|
+      name = File.basename(file, ".html.erb")
+      assert_equal name, site.blueprints.fetch(name).name
+    end
+  end
+
   def test_an_unknown_url_renders_the_error_page
     status, _headers, body = get("/missing")
 

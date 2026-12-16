@@ -2,9 +2,9 @@
 
 Sumi is a flat-file site framework for Ruby. A site is a directory. Sumi reads it and renders HTML.
 
-A page is a folder. The folder's place in the tree is its URL, a leading number such as `1_` is only sort order, and the Markdown file's name selects the template. `about.md` uses `about.html.erb`. A missing template falls back to `default.html.erb`. Files that are not Markdown stay beside the page and are served from that page's URL.
+A page is a folder. The folder's place in the tree is its URL, a leading number such as `1_` is only sort order, and the Markdown file's name selects the template. `about.md` uses `about.html.erb`, and `about.yml` describes the fields in that file. A missing template falls back to `default.html.erb`. Files that are not Markdown stay beside the page and are served from that page's URL.
 
-This is the first slice. There is no panel, no blueprints, no database, and no account system.
+There is no panel, no database, and no account system.
 
 ## Run the example
 
@@ -30,6 +30,10 @@ content/
     a-leaf/
       note.md
 site/
+  blueprints/
+    default.yml
+    note.yml
+    site.yml
   templates/
     default.html.erb
     note.html.erb
@@ -49,6 +53,18 @@ title: A leaf
 
 The prose.
 ```
+
+A blueprint has the same name as the template. It describes the fields the content file holds, and it does not store the content. `about.md` shares `site/blueprints/about.yml`:
+
+```yaml
+fields:
+  title:
+    type: text
+body:
+  type: markdown
+```
+
+`title` is the front matter field. The Markdown after the front matter is `body`. `site/blueprints/site.yml` describes `content/site.md`, which holds the site title and no prose. A content file with no blueprint of its own, such as `garden.md`, uses `default.yml`. `home.yml` and `note.yml` describe those templates the same way.
 
 In a template, `page.title` is the field, `page.text` is the body rendered to HTML, and `page.children` are the child pages. `<%= %>` is escaped. Print the rendered body with `<%== page.text %>`. Other front-matter fields are available the same way, as `page.intro` or `page["intro"]`.
 
