@@ -123,6 +123,84 @@ class PanelTest < Minitest::Test
     assert headers["content-length"].to_i.positive?
   end
 
+  def test_adds_a_page_as_a_folder_and_a_content_file
+    status, headers, _body = post("/panel/new", {
+      "order" => "",
+      "parent" => "/notes",
+      "slug" => "second-leaf",
+      "template" => "note",
+      "title" => "Second"
+    })
+
+    assert_equal 303, status
+    assert_equal "/panel/pages/notes/second-leaf?saved=1", headers["location"]
+    document = Sumi::Document.read(@root.join("content/1_notes/second-leaf/note.md"))
+    assert_equal "Second", document.fields["title"]
+    assert_equal "", document.body
+    assert_equal 200, get("/notes/second-leaf")[0]
+  end
+
+  def test_adds_a_numbered_page_beside_the_main_pages
+    post("/panel/new", {
+      "order" => "4",
+      "parent" => "/",
+      "slug" => "workshop",
+      "template" => "default",
+      "title" => "Workshop"
+    })
+
+    assert File.file?(@root.join("content/4_workshop/default.md"))
+    assert_equal 200, get("/workshop")[0]
+  end
+
+  def test_rejects_an_address_that_is_not_a_slug
+    status, _headers, body = post("/panel/new", {
+      "order" => "",
+      "parent" => "/notes",
+      "slug" => "../secret",
+      "template" => "note",
+      "title" => "Bad"
+    })
+
+    assert_equal 422, status
+    assert_includes body, "lowercase"
+    refute File.exist?(@root.join("content/secret"))
+    refute File.exist?(@root.join("secret"))
+  end
+
+  def test_changes_order_by_renaming_the_folder
+    post("/panel/pages/notes", {
+      "body" => "Notes.",
+      "fields" => { "title" => "Notes" },
+      "order" => "3"
+    })
+
+    assert File.directory?(@root.join("content/3_notes"))
+    refute File.directory?(@root.join("content/1_notes"))
+    assert_includes get("/notes/a-leaf")[2], "A leaf."
+  end
+
+  def test_removing_a_page_deletes_its_folder
+    assert_equal 200, get("/panel/pages/notes/delete")[0]
+    assert File.directory?(@root.join("content/1_notes"))
+
+    status, headers, _body = post("/panel/pages/notes/delete", {})
+
+    assert_equal 303, status
+    assert_equal "/panel?removed=1", headers["location"]
+    refute File.exist?(@root.join("content/1_notes"))
+    assert_equal 404, get("/notes")[0]
+    assert_includes get("/panel?removed=1")[2], "Removed."
+  end
+
+  def test_refuses_to_remove_the_home_page
+    status, _headers, body = post("/panel/pages/home/delete", {})
+
+    assert_equal 422, status
+    assert_includes body, "home page stays"
+    assert File.directory?(@root.join("content/home"))
+  end
+
   def test_unknown_panel_page_is_not_the_public_error_page
     status, _headers, body = get("/panel/pages/missing")
 

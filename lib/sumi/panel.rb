@@ -1,4 +1,5 @@
 require "erb"
+require "fileutils"
 require "herb"
 require "herb/engine"
 require "pathname"
@@ -10,6 +11,8 @@ require_relative "site"
 module Sumi
   # Editorial panel. It reads and writes the site's content files; it does not keep a second store.
   class Panel
+    SLUG = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
+
     def initialize(root:, path:)
       @root = Pathname(root)
       @path = path
@@ -34,9 +37,17 @@ module Sumi
         index
       when "/panel/site"
         method == "POST" ? save_site : show_site
+      when "/panel/new"
+        method == "POST" ? create_page : show_new
       else
         suffix = page_suffix
         return not_found unless suffix
+
+        if (target = suffix[/\A(.+)\/delete\z/, 1])
+          return not_found if target.empty?
+
+          return method == "POST" ? destroy_page(target) : confirm_destroy(target)
+        end
 
         method == "POST" ? save_page(suffix) : show_page(suffix)
       end
@@ -53,7 +64,7 @@ module Sumi
     end
 
     def index
-      render("index", title: "Pages", current: "pages", site: site)
+      render("index", title: "Pages", current: "pages", notice: notice, site: site)
     end
 
     def show_site(alert: nil, values: nil)
@@ -89,7 +100,7 @@ module Sumi
       show_site(alert: error.message, values: display_values(blueprint, fields))
     end
 
-    def show_page(suffix, alert: nil, values: nil, body: nil)
+    def show_page(suffix, alert: nil, values: nil, body: nil, order: nil, status: 200)
       page = editable(suffix)
       return not_found unless page
 
@@ -102,10 +113,14 @@ module Sumi
         blueprint: blueprint,
         body: body.nil? ? page.body : body,
         current: current_for(page),
+        delete_path: page.url == "/" ? nil : "#{edit_path(page)}/delete",
         extras: extra_fields(blueprint, page.fields),
         file: relative(page.content_path),
         heading: page.title,
         notice: alert ? nil : notice,
+        order: order.nil? ? page.sort_number&.to_s.to_s : order,
+        show_order: movable?(page),
+        status: status,
         values: values || display_values(blueprint, page.fields),
         view_url: page.url
       ))
@@ -120,10 +135,121 @@ module Sumi
 
       fields = merge_fields(blueprint, page.fields)
       body = blueprint.body ? submitted_body : page.body
+      destination, message = planned_move(page)
+      if message
+        return show_page(suffix, alert: message, body: body, order: params["order"].to_s, status: 422, values: display_values(blueprint, fields))
+      end
+
       write_file(page.content_path, fields, body)
+      page.directory.rename(destination) if destination
       redirect("#{edit_path(page)}?saved=1")
     rescue ContentError => error
-      show_page(suffix, alert: error.message, values: display_values(blueprint, fields), body: body)
+      show_page(suffix, alert: error.message, body: body, order: params["order"].to_s, status: 422, values: display_values(blueprint, fields))
+    end
+
+    def show_new(alert: nil, draft: nil)
+      draft ||= {
+        "order" => "",
+        "parent" => params["parent"].to_s,
+        "slug" => "",
+        "template" => page_templates.first.to_s,
+        "title" => ""
+      }
+      render("new", form_assigns(
+        alert: alert,
+        choices: page_choices,
+        current: "pages",
+        draft: draft,
+        heading: "Add a page",
+        status: alert ? 422 : 200,
+        templates: page_templates
+      ))
+    end
+
+    def create_page
+      draft = {
+        "order" => params["order"].to_s.strip,
+        "parent" => params["parent"].to_s,
+        "slug" => params["slug"].to_s.strip,
+        "template" => params["template"].to_s,
+        "title" => params["title"].to_s
+      }
+      title = draft["title"].strip
+      errors = []
+      errors << "Give the page a title." if title.empty?
+      errors << "Use lowercase letters, numbers, and hyphens for the address." unless draft["slug"].match?(SLUG)
+      blueprint = site.blueprints[draft["template"]]
+      errors << "Choose a template." if blueprint.nil? || draft["template"] == "site"
+      parent = locate_parent(draft["parent"])
+      errors << "Choose where this page goes." if parent.nil?
+      number, order_error = parse_order(draft["order"])
+      errors << order_error if order_error
+
+      folder = nil
+      if errors.empty?
+        directory, parent_page = parent
+        if directory == content_root && %w[home error].include?(draft["slug"])
+          errors << "That address is already used by the site."
+        end
+        name = number.nil? ? draft["slug"] : "#{number}_#{draft["slug"]}"
+        folder = directory.join(name)
+        errors << "A folder named #{name} is already there." if folder.exist?
+      end
+
+      return show_new(alert: errors.join(" "), draft: draft) if errors.any?
+
+      file = folder.join("#{blueprint.name}.md")
+      fields = blueprint.fields.to_h { |field| [field.name, field.name == "title" ? title : ""] }
+      begin
+        folder.mkpath
+        write_file(file, fields, "")
+      rescue ContentError, SystemCallError => error
+        FileUtils.remove_entry(folder) if folder.exist?
+        message = error.is_a?(ContentError) ? error.message : "Could not create the folder."
+        return show_new(alert: message, draft: draft)
+      end
+
+      url = parent_page.url == "/" ? "/#{draft["slug"]}" : "#{parent_page.url}/#{draft["slug"]}"
+      redirect("/panel/pages#{url}?saved=1")
+    end
+
+    def confirm_destroy(suffix)
+      page = editable(suffix)
+      return not_found unless page
+      return refuse_home if page.url == "/"
+
+      render("delete", form_assigns(
+        action: "#{edit_path(page)}/delete",
+        cancel: edit_path(page),
+        child_count: count_children(page),
+        current: current_for(page),
+        file: relative(page.directory),
+        heading: page.title
+      ))
+    end
+
+    def destroy_page(suffix)
+      page = editable(suffix)
+      return not_found unless page
+      return refuse_home if page.url == "/"
+
+      remove_directory(page.directory)
+      redirect("/panel?removed=1")
+    rescue ContentError => error
+      render("delete", form_assigns(
+        action: "#{edit_path(page)}/delete",
+        alert: error.message,
+        cancel: edit_path(page),
+        child_count: count_children(page),
+        current: current_for(page),
+        file: relative(page.directory),
+        heading: page.title,
+        status: 422
+      ))
+    end
+
+    def refuse_home
+      show_page("home", alert: "The home page stays. It is the front of the site.", status: 422)
     end
 
     def editable(suffix)
@@ -201,7 +327,83 @@ module Sumi
     end
 
     def notice
-      params["saved"] == "1" ? "Saved." : nil
+      return "Saved." if params["saved"] == "1"
+      return "Removed." if params["removed"] == "1"
+
+      nil
+    end
+
+    def movable?(page)
+      page.url && page.url != "/"
+    end
+
+    def planned_move(page)
+      return [nil, nil] unless movable?(page)
+      return [nil, nil] unless params.key?("order")
+
+      number, message = parse_order(params["order"].to_s.strip)
+      return [nil, message] if message
+      return [nil, nil] if number == page.sort_number
+
+      name = number.nil? ? page.slug : "#{number}_#{page.slug}"
+      destination = page.directory.parent.join(name)
+      return [nil, "A folder named #{name} is already there."] if destination.exist?
+
+      [destination, nil]
+    end
+
+    def parse_order(text)
+      return [nil, nil] if text.empty?
+      return [nil, "Order must be a whole number."] unless text.match?(/\A[0-9]+\z/)
+
+      [text.to_i, nil]
+    end
+
+    def locate_parent(value)
+      text = value.to_s.strip
+      text = "/" if text.empty?
+      return [content_root, site.home] if text == "/" && site.home
+
+      page = site.find(text)
+      return unless page&.url
+
+      [page.directory, page]
+    end
+
+    def page_templates
+      site.blueprints.keys.reject { |name| name == "site" }.sort
+    end
+
+    def page_choices
+      return [] unless site.home
+
+      choices = [["Home", "/"]]
+      walk = lambda do |page, prefix|
+        page.children.each do |child|
+          next unless child.url
+
+          label = "#{prefix} / #{child.title}"
+          choices << [label, child.url]
+          walk.call(child, label)
+        end
+      end
+      walk.call(site.home, "Home")
+      choices
+    end
+
+    def count_children(page)
+      page.children.sum { |child| 1 + count_children(child) }
+    end
+
+    def remove_directory(directory)
+      directory = Pathname(directory)
+      raise ContentError, "Refusing to delete a symlink" if directory.symlink?
+      raise ContentError, "Refusing to delete outside the content directory" unless inside_content?(directory)
+
+      real = directory.realpath
+      raise ContentError, "Refusing to delete the content directory" if real == content_root.realpath
+
+      FileUtils.rm_rf(real)
     end
 
     def params
@@ -369,8 +571,9 @@ module Sumi
         title = escape(page.title)
         url = page.url ? %(<span class="panel-url">#{escape(page.url)}</span>) : ""
         view = page.url ? %(<a class="panel-view" href="#{escape(page.url)}">View</a>) : ""
+        add = page.url ? %(<a class="panel-view" href="/panel/new?parent=#{escape(page.url)}">Add</a>) : ""
         children = tree(page.children)
-        %(<li class="panel-page"><a class="panel-page-link" href="#{escape(href)}">#{title}</a>#{url}#{view}#{children}</li>)
+        %(<li class="panel-page"><a class="panel-page-link" href="#{escape(href)}">#{title}</a>#{url}#{view}#{add}#{children}</li>)
       end
 
       def escape(value)

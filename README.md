@@ -87,6 +87,9 @@ An editor can:
 - see the pages in folder order
 - change a page's fields and body, then save that file
 - change the fields in `content/site.md`
+- add a page, which creates a folder and a content file named for its template
+- give that folder a number to set its order, without putting the number in the address
+- remove a page, which deletes that folder
 
 `/panel/pages/about` edits `content/2_about/about.md`. `/panel/site` edits the site file. A page with no blueprint of its own, such as the garden, uses `default.yml`.
 

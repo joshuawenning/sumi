@@ -1,0 +1,43 @@
+<main class="panel-main">
+  <h1 class="panel-title">Add a page</h1>
+  <% if @alert %>
+    <p class="notice notice-error" role="alert"><%= @alert %></p>
+  <% end %>
+  <form action="/panel/new" method="post">
+    <div class="field">
+      <label class="field-label" for="field-title">Title</label>
+      <input class="field-control" id="field-title" name="title" type="text" value="<%= @draft["title"] %>">
+    </div>
+    <div class="field">
+      <label class="field-label" for="field-slug">Address</label>
+      <input class="field-control" id="field-slug" name="slug" type="text" value="<%= @draft["slug"] %>">
+      <p class="field-help">Lowercase letters, numbers, and hyphens. This becomes the folder name and the address.</p>
+    </div>
+    <div class="field">
+      <label class="field-label" for="field-template">Template</label>
+      <select class="field-control" id="field-template" name="template">
+        <% @templates.each do |name| %>
+          <option<% if name == @draft["template"] %> selected<% end %> value="<%= name %>"><%= name %></option>
+        <% end %>
+      </select>
+      <p class="field-help">The content file uses this name, and so does the template.</p>
+    </div>
+    <div class="field">
+      <label class="field-label" for="field-parent">Inside</label>
+      <select class="field-control" id="field-parent" name="parent">
+        <% @choices.each do |label, url| %>
+          <option<% if url == @draft["parent"] || (url == "/" && @draft["parent"].empty?) %> selected<% end %> value="<%= url %>"><%= label %></option>
+        <% end %>
+      </select>
+    </div>
+    <div class="field">
+      <label class="field-label" for="field-order">Order</label>
+      <input class="field-control" id="field-order" name="order" type="text" value="<%= @draft["order"] %>">
+      <p class="field-help">Optional. A number sorts this page beside its siblings. It is not part of the address.</p>
+    </div>
+    <div class="form-actions">
+      <button class="button" type="submit">Add page</button>
+      <a class="button button-quiet" href="/panel">Cancel</a>
+    </div>
+  </form>
+</main>

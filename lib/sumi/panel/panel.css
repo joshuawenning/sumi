@@ -86,6 +86,15 @@
   max-width: 40rem;
 }
 
+.panel-heading {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-block-end: .75rem;
+}
+
 .panel-title {
   font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
   font-size: 2rem;
@@ -94,6 +103,10 @@
   line-height: 1.15;
   margin-block: 0 .75rem;
   margin-inline: 0;
+}
+
+.panel-heading .panel-title {
+  margin-block-end: 0;
 }
 
 .panel-file {
@@ -222,6 +235,26 @@
 
 .button-quiet:hover {
   background-color: #e7f0ea;
+}
+
+.button-danger {
+  background-color: #8c2f2f;
+}
+
+.button-danger:hover {
+  background-color: #732626;
+}
+
+.panel-delete {
+  margin-block-start: 2rem;
+}
+
+.panel-delete-link {
+  color: #8c2f2f;
+}
+
+.panel-delete-link:hover {
+  text-decoration: underline;
 }
 
 .notice {

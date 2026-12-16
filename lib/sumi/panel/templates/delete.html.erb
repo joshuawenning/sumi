@@ -1,0 +1,14 @@
+<main class="panel-main">
+  <h1 class="panel-title">Delete <%= @heading %></h1>
+  <p class="panel-file"><%= @file %></p>
+  <% if @alert %>
+    <p class="notice notice-error" role="alert"><%= @alert %></p>
+  <% end %>
+  <p>This removes the <%= @heading %> folder<% if @child_count.positive? %> and the <%= @child_count == 1 ? "page" : "pages" %> inside it<% end %>. The files are deleted.</p>
+  <form action="<%= @action %>" method="post">
+    <div class="form-actions">
+      <button class="button button-danger" type="submit">Delete page</button>
+      <a class="button button-quiet" href="<%= @cancel %>">Cancel</a>
+    </div>
+  </form>
+</main>

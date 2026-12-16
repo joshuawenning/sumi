@@ -24,6 +24,13 @@
     <% if @extras.any? %>
       <p class="field-help">Other fields in this file are kept: <%= @extras.join(", ") %>.</p>
     <% end %>
+    <% if @show_order %>
+      <div class="field">
+        <label class="field-label" for="field-order">Order</label>
+        <input class="field-control" id="field-order" name="order" type="text" value="<%= @order %>">
+        <p class="field-help">Optional. A number sorts this page beside its siblings. It is not part of the address.</p>
+      </div>
+    <% end %>
     <div class="form-actions">
       <button class="button" type="submit">Save</button>
       <% if @view_url %>
@@ -31,4 +38,7 @@
       <% end %>
     </div>
   </form>
+  <% if @delete_path %>
+    <p class="panel-delete"><a class="panel-delete-link" href="<%= @delete_path %>">Delete this page</a></p>
+  <% end %>
 </main>
