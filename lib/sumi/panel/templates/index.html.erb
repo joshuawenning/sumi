@@ -1,0 +1,15 @@
+<main class="panel-main">
+  <h1 class="panel-title">Pages</h1>
+  <% if @site.home %>
+    <ul class="panel-pages">
+      <li class="panel-page">
+        <a class="panel-page-link" href="/panel/pages/home"><%= @site.home.title %></a>
+        <span class="panel-url">/</span>
+        <a class="panel-view" href="/">View</a>
+        <%== tree(@site.home.children) %>
+      </li>
+    </ul>
+  <% else %>
+    <p>This site has no home page.</p>
+  <% end %>
+</main>

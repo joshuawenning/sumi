@@ -4,7 +4,7 @@ Sumi is a flat-file site framework for Ruby. A site is a directory. Sumi reads i
 
 A page is a folder. The folder's place in the tree is its URL, a leading number such as `1_` is only sort order, and the Markdown file's name selects the template. `about.md` uses `about.html.erb`, and `about.yml` describes the fields in that file. A missing template falls back to `default.html.erb`. Files that are not Markdown stay beside the page and are served from that page's URL.
 
-There is no panel, no database, and no account system.
+There is no database and no account system.
 
 ## Run the example
 
@@ -77,6 +77,18 @@ run Sumi::Application.new(root: __dir__)
 ```
 
 Sumi reads the directory on each request, so editing a file and refreshing is the loop.
+
+## Panel
+
+Open `/panel` to edit the site. The panel writes the same files a text editor writes: YAML front matter and a Markdown body, shaped by the blueprint with the template's name. It is not a second store. There are no drafts and no accounts.
+
+An editor can:
+
+- see the pages in folder order
+- change a page's fields and body, then save that file
+- change the fields in `content/site.md`
+
+`/panel/pages/about` edits `content/2_about/about.md`. `/panel/site` edits the site file. A page with no blueprint of its own, such as the garden, uses `default.yml`.
 
 ## Tests
 

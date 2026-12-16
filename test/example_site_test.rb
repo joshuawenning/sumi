@@ -75,6 +75,15 @@ class ExampleSiteTest < Minitest::Test
     end
   end
 
+  def test_the_panel_lists_pages_from_the_content_directory
+    status, _headers, body = get("/panel")
+
+    assert_equal 200, status
+    assert_includes body, "A leaf"
+    assert_includes body, 'href="/panel/assets/panel.css"'
+    assert_includes body, 'href="/panel/pages/notes/a-leaf"'
+  end
+
   def test_an_unknown_url_renders_the_error_page
     status, _headers, body = get("/missing")
 

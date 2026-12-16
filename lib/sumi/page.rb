@@ -4,7 +4,7 @@ module Sumi
   Media = Struct.new(:name, :url, :path, keyword_init: true)
 
   class Page
-    attr_reader :slug, :url, :template, :children, :files, :parent, :body, :directory, :content_path, :sort_number
+    attr_reader :slug, :url, :template, :children, :files, :parent, :body, :fields, :directory, :content_path, :sort_number
 
     def initialize(fields:, body:, slug:, url:, template:, parent:, sort_number:, sort_name:, directory:, content_path:)
       @fields = fields
