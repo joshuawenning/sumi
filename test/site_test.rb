@@ -74,6 +74,65 @@ class SiteTest < Minitest::Test
     assert_match "/about", error.message
   end
 
+  def test_a_blueprint_uses_the_template_name_and_default_covers_the_rest
+    @root = Sumi::Fixture.site do |site|
+      site.file("content/site.md", "---\ntitle: Sumi\n---\n")
+      site.page("home/home", "Welcome.")
+      site.page("about/about", "About.")
+      site.page("garden/garden", "Garden.")
+      site.blueprint("about", <<~YAML)
+        fields:
+          title:
+            type: text
+        body:
+          type: markdown
+      YAML
+      site.blueprint("default", <<~YAML)
+        fields:
+          title:
+            type: text
+        body:
+          type: markdown
+      YAML
+      site.blueprint("site", <<~YAML)
+        fields:
+          title:
+            type: text
+      YAML
+    end
+
+    site = Sumi::Site.load(@root)
+
+    assert_equal "about", site.blueprint_for("about").name
+    assert_equal "text", site.blueprint_for("about").field("title").type
+    assert_equal "markdown", site.blueprint_for("about").body.type
+    assert_equal "default", site.blueprint_for("home").name
+    assert_equal "default", site.blueprint_for("garden").name
+    assert_equal "site", site.blueprint_for("site").name
+    assert_nil site.blueprint_for("site").body
+  end
+
+  def test_a_site_without_blueprints_still_loads
+    @root = Sumi::Fixture.site do |site|
+      site.page("home/home", "Welcome.")
+    end
+
+    site = Sumi::Site.load(@root)
+
+    assert_empty site.blueprints
+    assert_nil site.blueprint_for("home")
+  end
+
+  def test_refuses_an_unknown_blueprint_field_type
+    @root = Sumi::Fixture.site do |site|
+      site.page("home/home", "Welcome.")
+      site.blueprint("home", "fields:\n  title:\n    type: html\n")
+    end
+
+    error = assert_raises(Sumi::ContentError) { Sumi::Site.load(@root) }
+    assert_match "unknown type", error.message
+  end
+
   def test_refuses_two_content_files_in_one_folder
     @root = Sumi::Fixture.site do |site|
       site.page("home/home", "Welcome.")

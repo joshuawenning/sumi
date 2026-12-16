@@ -1,11 +1,12 @@
 require "pathname"
+require_relative "blueprint"
 require_relative "document"
 require_relative "page"
 
 module Sumi
-  # A site root: content/, site/templates/, and an optional assets/ directory.
+  # A site root: content/, site/templates/, optional site/blueprints/, and an optional assets/ directory.
   class Site
-    attr_reader :home, :error_page, :templates, :body
+    attr_reader :home, :error_page, :templates, :body, :blueprints
 
     def self.load(root)
       root = Pathname(root).expand_path
@@ -22,9 +23,11 @@ module Sumi
       @content = content
       @templates = templates
       @by_url = {}
+      @blueprints = {}
     end
 
     def load
+      load_blueprints
       site_file = @content.join("site.md")
       document = site_file.file? ? Document.read(site_file) : Document.new({}, "")
       @fields = document.fields
@@ -64,6 +67,16 @@ module Sumi
       @fields[name.to_s]
     end
 
+    # The blueprint for a template name. A missing page blueprint uses default.yml.
+    # site.yml describes content/site.md and is not that fallback.
+    def blueprint_for(template)
+      name = template.to_s
+      return @blueprints[name] if @blueprints.key?(name)
+      return if name == "site"
+
+      @blueprints["default"]
+    end
+
     def find(path)
       @by_url[path]
     end
@@ -86,6 +99,24 @@ module Sumi
     end
 
     private
+
+    def load_blueprints
+      directory = @root.join("site/blueprints")
+      loaded = {}
+      if directory.directory?
+        directory.children.sort_by { |child| child.basename.to_s }.each do |child|
+          next unless blueprint_file?(child)
+
+          blueprint = Blueprint.read(child)
+          loaded[blueprint.name] = blueprint
+        end
+      end
+      @blueprints = loaded.freeze
+    end
+
+    def blueprint_file?(path)
+      path.file? && !path.symlink? && path.extname == ".yml" && !path.basename.to_s.start_with?(".")
+    end
 
     def index(page)
       return if page.url.nil?

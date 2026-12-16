@@ -1,6 +1,7 @@
 require_relative "sumi/version"
 require_relative "sumi/error"
 require_relative "sumi/document"
+require_relative "sumi/blueprint"
 require_relative "sumi/markdown"
 require_relative "sumi/page"
 require_relative "sumi/site"

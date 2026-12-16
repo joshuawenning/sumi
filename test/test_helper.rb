@@ -32,6 +32,10 @@ module Sumi
         file("content/#{path}.md", "---\n#{yaml}---\n\n#{body}\n")
       end
 
+      def blueprint(name, contents)
+        file("site/blueprints/#{name}.yml", contents)
+      end
+
       def template(name, inner)
         file("site/templates/#{name}.html.erb", <<~HTML)
           <!doctype html>
