@@ -1,0 +1,87 @@
+require "test_helper"
+
+class SiteTest < Minitest::Test
+  def teardown
+    FileUtils.remove_entry(@root) if @root
+  end
+
+  def test_maps_folders_to_urls_and_orders_siblings
+    @root = Sumi::Fixture.site do |site|
+      site.file("content/site.md", "---\ntitle: Sumi\n---\n")
+      site.page("home/home", "Welcome.")
+      site.page("10_c/c", "C.")
+      site.page("2_b/b", "B.")
+      site.page("1_a/a", "A.")
+      site.page("z/z", "Z.")
+      site.page("1_a/child/note", "Nested.")
+      site.page("error/error", "Missing.")
+    end
+
+    site = Sumi::Site.load(@root)
+
+    assert_equal "Sumi", site.title
+    assert_equal "/", site.home.url
+    assert_equal %w[a b c z], site.home.children.map(&:slug)
+    assert_equal "/a/child", site.find("/a/child").url
+    assert_equal "note", site.find("/a/child").template
+    assert_nil site.find("/error")
+    assert_equal "Missing.", site.error_page.body.strip
+  end
+
+  def test_home_subfolder_and_sibling_are_both_children
+    @root = Sumi::Fixture.site do |site|
+      site.page("home/home", "Welcome.")
+      site.page("home/1_inside/inside", "Inside.")
+      site.page("2_outside/outside", "Outside.")
+    end
+
+    home = Sumi::Site.load(@root).home
+
+    assert_equal ["/inside", "/outside"], home.children.map(&:url)
+  end
+
+  def test_media_stays_beside_the_page
+    @root = Sumi::Fixture.site do |site|
+      site.page("home/home", "Welcome.")
+      site.page("about/about", "About.")
+      site.file("content/about/portrait.svg", "<svg></svg>")
+    end
+
+    page = Sumi::Site.load(@root).find("/about")
+
+    assert_equal "/about/portrait.svg", page.files.first.url
+  end
+
+  def test_reads_a_field_as_a_method
+    @root = Sumi::Fixture.site do |site|
+      site.page("home/home", "Welcome.", title: "Home", intro: "Hello")
+    end
+
+    page = Sumi::Site.load(@root).home
+
+    assert_equal "Hello", page.intro
+    assert_equal "Hello", page["intro"]
+  end
+
+  def test_refuses_two_pages_with_the_same_url
+    @root = Sumi::Fixture.site do |site|
+      site.page("home/home", "Welcome.")
+      site.page("1_about/about", "One.")
+      site.page("2_about/about", "Two.")
+    end
+
+    error = assert_raises(Sumi::ContentError) { Sumi::Site.load(@root) }
+    assert_match "/about", error.message
+  end
+
+  def test_refuses_two_content_files_in_one_folder
+    @root = Sumi::Fixture.site do |site|
+      site.page("home/home", "Welcome.")
+      site.page("about/about", "One.")
+      site.page("about/other", "Two.")
+    end
+
+    error = assert_raises(Sumi::ContentError) { Sumi::Site.load(@root) }
+    assert_match "More than one content file", error.message
+  end
+end

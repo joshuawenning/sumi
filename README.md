@@ -1,0 +1,72 @@
+# Sumi
+
+Sumi is a flat-file site framework for Ruby. A site is a directory. Sumi reads it and renders HTML.
+
+A page is a folder. The folder's place in the tree is its URL, a leading number such as `1_` is only sort order, and the Markdown file's name selects the template. `about.md` uses `about.html.erb`. A missing template falls back to `default.html.erb`. Files that are not Markdown stay beside the page and are served from that page's URL.
+
+This is the first slice. There is no panel, no blueprints, no database, and no account system.
+
+## Run the example
+
+Ruby 3.2 or newer.
+
+```sh
+cd example
+bundle install
+bundle exec rackup --host 127.0.0.1 --port 9292
+```
+
+Open <http://127.0.0.1:9292>.
+
+## Site layout
+
+```
+content/
+  site.md
+  home/
+    home.md
+  1_notes/
+    notes.md
+    a-leaf/
+      note.md
+site/
+  templates/
+    default.html.erb
+    note.html.erb
+assets/
+  site.css
+config.ru
+```
+
+`content/site.md` holds fields for the whole site, such as the title. It is not a page. `home` is the page at `/`, and the other folders in `content/` are its children. `error` is rendered for an unknown URL and is not linked in the tree.
+
+A content file is YAML front matter and a Markdown body:
+
+```markdown
+---
+title: A leaf
+---
+
+The prose.
+```
+
+In a template, `page.title` is the field, `page.text` is the body rendered to HTML, and `page.children` are the child pages. `<%= %>` is escaped. Print the rendered body with `<%== page.text %>`. Other front-matter fields are available the same way, as `page.intro` or `page["intro"]`.
+
+`config.ru` mounts the site:
+
+```ruby
+require "sumi"
+
+run Sumi::Application.new(root: __dir__)
+```
+
+Sumi reads the directory on each request, so editing a file and refreshing is the loop.
+
+## Tests
+
+From the repository root:
+
+```sh
+bundle install
+bundle exec rake test
+```

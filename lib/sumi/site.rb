@@ -1,0 +1,209 @@
+require "pathname"
+require_relative "document"
+require_relative "page"
+
+module Sumi
+  # A site root: content/, site/templates/, and an optional assets/ directory.
+  class Site
+    attr_reader :home, :error_page, :templates, :body
+
+    def self.load(root)
+      root = Pathname(root).expand_path
+      content = root.join("content")
+      unless content.directory?
+        raise ContentError, "No content directory at #{content}"
+      end
+
+      new(root, content, root.join("site/templates")).load
+    end
+
+    def initialize(root, content, templates)
+      @root = root
+      @content = content
+      @templates = templates
+      @by_url = {}
+    end
+
+    def load
+      site_file = @content.join("site.md")
+      document = site_file.file? ? Document.read(site_file) : Document.new({}, "")
+      @fields = document.fields
+      @body = document.body
+
+      directories = child_directories(@content)
+      home_dir = directories.find { |dir| slug_for(dir.basename.to_s) == "home" }
+      error_dir = directories.find { |dir| slug_for(dir.basename.to_s) == "error" }
+      others = directories.reject { |dir| dir == home_dir || dir == error_dir }
+
+      @home = build_page(home_dir, parent: nil, url: "/") if home_dir
+      top_level = others.map do |dir|
+        slug = slug_for(dir.basename.to_s)
+        build_page(dir, parent: @home, url: join_url("/", slug))
+      end
+      @error_page = build_page(error_dir, parent: nil, url: nil) if error_dir
+
+      if @home
+        @home.freeze_tree
+        index(@home)
+      else
+        top_level.each do |page|
+          page.freeze_tree
+          index(page)
+        end
+      end
+      @error_page&.freeze_tree
+      self
+    end
+
+    def title
+      value = @fields["title"]
+      value.is_a?(String) && !value.strip.empty? ? value : nil
+    end
+
+    def [](name)
+      @fields[name.to_s]
+    end
+
+    def find(path)
+      @by_url[path]
+    end
+
+    def file_at(path)
+      media_at(path) || asset_at(path)
+    end
+
+    def method_missing(name, *args, &block)
+      key = name.to_s
+      if args.empty? && block.nil? && @fields.key?(key)
+        @fields[key]
+      else
+        super
+      end
+    end
+
+    def respond_to_missing?(name, include_private = false)
+      @fields.key?(name.to_s) || super
+    end
+
+    private
+
+    def index(page)
+      return if page.url.nil?
+
+      if @by_url.key?(page.url)
+        raise ContentError, "Two pages resolve to #{page.url}"
+      end
+
+      @by_url[page.url] = page
+      page.children.each { |child| index(child) }
+    end
+
+    def build_page(dir, parent:, url:)
+      name = dir.basename.to_s
+      number, slug = split_name(name)
+      file = content_file(dir)
+      document = Document.read(file)
+      page = Page.new(
+        fields: document.fields,
+        body: document.body,
+        slug: slug,
+        url: url,
+        template: file.basename(".md").to_s,
+        parent: parent,
+        sort_number: number,
+        sort_name: name
+      )
+      parent&.add_child(page)
+
+      media_files(dir).each do |media|
+        filename = media.basename.to_s
+        page.add_file(Media.new(name: filename, url: join_url(url, filename), path: media))
+      end
+
+      child_directories(dir).each do |child|
+        child_slug = slug_for(child.basename.to_s)
+        build_page(child, parent: page, url: join_url(url, child_slug))
+      end
+
+      page
+    end
+
+    def content_file(dir)
+      files = dir.children.select { |child| content_file?(child) }.sort_by { |child| child.basename.to_s }
+      if files.empty?
+        raise ContentError, "No content file in #{dir}"
+      elsif files.size > 1
+        names = files.map { |child| child.basename.to_s }.join(", ")
+        raise ContentError, "More than one content file in #{dir}: #{names}"
+      else
+        files.first
+      end
+    end
+
+    def content_file?(path)
+      path.file? && !path.symlink? && path.extname == ".md"
+    end
+
+    def media_files(dir)
+      dir.children.select { |child| media_file?(child) }.sort_by { |child| child.basename.to_s }
+    end
+
+    def media_file?(path)
+      path.file? && !path.symlink? && path.extname != ".md" && !path.basename.to_s.start_with?(".")
+    end
+
+    def child_directories(dir)
+      dir.children.select { |child| child.directory? && !child.symlink? && !child.basename.to_s.start_with?(".") }
+    end
+
+    def split_name(name)
+      if (match = name.match(/\A(\d+)_(.*)\z/))
+        slug = match[2]
+        raise ContentError, "Folder #{name} has no name after its number" if slug.empty?
+
+        [match[1].to_i, slug]
+      else
+        [nil, name]
+      end
+    end
+
+    def slug_for(name)
+      split_name(name).last
+    end
+
+    def join_url(parent_url, name)
+      return "/#{name}" if parent_url.nil? || parent_url == "/"
+
+      "#{parent_url}/#{name}"
+    end
+
+    def media_at(path)
+      parent_url, _, name = path.rpartition("/")
+      parent_url = "/" if parent_url.empty?
+      page = @by_url[parent_url]
+      return unless page
+
+      file = page.files.find { |item| item.name == name }
+      file&.path
+    end
+
+    def asset_at(path)
+      return unless path.start_with?("/assets/")
+
+      relative = path.delete_prefix("/assets/")
+      return if relative.empty? || relative.split("/").include?("..")
+
+      assets = @root.join("assets")
+      return unless assets.directory?
+
+      file = assets.join(relative)
+      return unless file.file? && !file.symlink?
+
+      root = assets.realpath
+      real = file.realpath
+      return unless real.to_s.start_with?(root.to_s + File::SEPARATOR)
+
+      real
+    end
+  end
+end

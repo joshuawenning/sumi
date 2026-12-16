@@ -1,0 +1,63 @@
+:root {
+  color: #1c1917;
+  background: #f6f3ee;
+  font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 38rem;
+  padding: 3.5rem 1.25rem 6rem;
+  line-height: 1.55;
+}
+
+a {
+  color: inherit;
+}
+
+header {
+  margin-bottom: 3.5rem;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+header a {
+  text-decoration: none;
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-weight: 500;
+  font-size: 2.4rem;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+img {
+  display: block;
+  width: 5.5rem;
+  height: 5.5rem;
+  margin: 0 0 1.25rem;
+}
+
+.text > :first-child {
+  margin-top: 0;
+}
+
+ul {
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+li + li {
+  margin-top: 0.35rem;
+}
+
+.back {
+  margin: 0 0 1rem;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.85rem;
+}
