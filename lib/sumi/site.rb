@@ -142,7 +142,9 @@ module Sumi
         template: file.basename(".md").to_s,
         parent: parent,
         sort_number: number,
-        sort_name: name
+        sort_name: name,
+        directory: dir,
+        content_path: file
       )
       parent&.add_child(page)
 

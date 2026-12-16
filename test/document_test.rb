@@ -27,6 +27,40 @@ class DocumentTest < Minitest::Test
     assert_equal Date.new(2026, 12, 16), document.fields["date"]
   end
 
+  def test_writes_front_matter_and_a_markdown_body
+    source = Sumi::Document.dump({ "title" => "A leaf" }, "The prose.")
+
+    assert_equal "---\ntitle: A leaf\n---\n\nThe prose.\n", source
+    document = Sumi::Document.parse(source)
+    assert_equal "A leaf", document.fields["title"]
+    assert_equal "The prose.\n", document.body
+  end
+
+  def test_writes_an_empty_body_without_a_blank_prose_line
+    source = Sumi::Document.dump({ "title" => "Sumi" }, "")
+
+    assert_equal "---\ntitle: Sumi\n---\n", source
+    assert_equal "", Sumi::Document.parse(source).body
+  end
+
+  def test_writes_a_title_that_would_break_plain_yaml
+    source = Sumi::Document.dump({ "title" => "Note: a leaf" }, "Hi.")
+
+    assert_equal "Note: a leaf", Sumi::Document.parse(source).fields["title"]
+  end
+
+  def test_writes_numbers_and_dates_back
+    source = Sumi::Document.dump(
+      { "title" => "A leaf", "count" => 2, "date" => Date.new(2026, 12, 16) },
+      "Hi."
+    )
+    document = Sumi::Document.parse(source)
+
+    assert_equal "A leaf", document.fields["title"]
+    assert_equal 2, document.fields["count"]
+    assert_equal Date.new(2026, 12, 16), document.fields["date"]
+  end
+
   def test_rejects_a_file_without_front_matter
     error = assert_raises(Sumi::ContentError) { Sumi::Document.parse("Just prose.\n") }
     assert_match "front matter", error.message

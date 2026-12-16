@@ -50,6 +50,8 @@ class SiteTest < Minitest::Test
     page = Sumi::Site.load(@root).find("/about")
 
     assert_equal "/about/portrait.svg", page.files.first.url
+    assert_equal @root.join("content/about"), page.directory
+    assert_equal @root.join("content/about/about.md"), page.content_path
   end
 
   def test_reads_a_field_as_a_method

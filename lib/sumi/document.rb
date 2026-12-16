@@ -41,6 +41,36 @@ module Sumi
     end
     private_class_method :load_fields
 
+    def self.dump(fields, body)
+      unless fields.is_a?(Hash)
+        raise ContentError, "fields must be a mapping"
+      end
+
+      lines = fields.map { |key, value| "#{yaml_key(key)}: #{yaml_scalar(value)}" }
+      text = +"---\n"
+      text << "#{lines.join("\n")}\n" unless lines.empty?
+      text << "---\n"
+      prose = normalize_body(body)
+      text << "\n#{prose}\n" unless prose.empty?
+      text
+    end
+
+    def self.yaml_key(key)
+      key = key.to_s
+      key.match?(/\A[A-Za-z_][A-Za-z0-9_]*\z/) ? key : yaml_scalar(key)
+    end
+    private_class_method :yaml_key
+
+    def self.yaml_scalar(value)
+      YAML.dump(value).delete_prefix("--- ").delete_suffix("\n").delete_suffix("\n...")
+    end
+    private_class_method :yaml_scalar
+
+    def self.normalize_body(body)
+      body.to_s.gsub(/\r\n?/, "\n").sub(/\A\n+/, "").rstrip
+    end
+    private_class_method :normalize_body
+
     def initialize(fields, body)
       @fields = fields
       @body = body
