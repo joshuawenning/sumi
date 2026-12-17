@@ -103,6 +103,16 @@ class ApplicationTest < Minitest::Test
     refute_includes body, "folder"
   end
 
+  def test_reads_a_changed_template_on_the_next_request
+    assert_includes get("/")[2], "template-home"
+
+    File.write(@root.join("site/templates/home.html.erb"), "<p class=\"replaced\">Home</p>")
+
+    body = get("/")[2]
+    assert_includes body, "replaced"
+    refute_includes body, "template-home"
+  end
+
   def test_reports_a_missing_template
     FileUtils.remove_entry(@root)
     @root = Sumi::Fixture.site do |site|

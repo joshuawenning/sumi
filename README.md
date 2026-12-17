@@ -79,7 +79,7 @@ require "sumi"
 run Sumi::Application.new(root: __dir__)
 ```
 
-Sumi reads the directory on each request, so editing a file and refreshing is the loop.
+Sumi keeps the loaded site in memory and rebuilds it when a content or blueprint file changes, so editing a file and refreshing is the loop.
 
 ## Panel
 

@@ -1,11 +1,10 @@
 require "erb"
 require "fileutils"
-require "herb"
-require "herb/engine"
 require "pathname"
 require "rack"
 require "uri"
 require_relative "document"
+require_relative "runtime"
 require_relative "site"
 
 module Sumi
@@ -13,9 +12,10 @@ module Sumi
   class Panel
     SLUG = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
 
-    def initialize(root:, path:)
+    def initialize(root:, path:, runtime: nil)
       @root = Pathname(root)
       @path = path
+      @runtime = runtime || Runtime.new(@root)
     end
 
     def call(env)
@@ -671,15 +671,13 @@ module Sumi
     end
 
     def site
-      @site ||= Site.load(@root)
+      @site ||= @runtime.site
     end
 
     def render(name, assigns)
       status = assigns.delete(:status) || 200
       path = template_path(name)
-      source = File.read(path, encoding: "UTF-8")
-      compiled = Herb::Engine.new(source, filename: path.to_s, escape: true).src
-      inner = View.new(assigns).render(compiled, path.to_s)
+      inner = View.new(assigns).extend(@runtime.compiled_module(path)).render_template
       html(status, layout(inner, title: assigns[:title], current: assigns[:current]))
     end
 
@@ -731,7 +729,7 @@ module Sumi
     end
 
     def asset
-      data = File.binread(File.expand_path("panel/panel.css", __dir__))
+      data = @runtime.read_cached(File.expand_path("panel/panel.css", __dir__))
       [200, {
         "cache-control" => "no-cache",
         "content-length" => data.bytesize.to_s,
@@ -774,10 +772,6 @@ module Sumi
     class View
       def initialize(assigns)
         assigns.each { |key, value| instance_variable_set(:"@#{key}", value) }
-      end
-
-      def render(compiled, filename)
-        instance_eval(compiled, filename, 1)
       end
 
       def label(name)

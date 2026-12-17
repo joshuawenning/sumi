@@ -2,14 +2,14 @@ require "pathname"
 require "rack"
 require "rack/mime"
 require_relative "panel"
-require_relative "renderer"
-require_relative "site"
+require_relative "runtime"
 
 module Sumi
   # Rack application. Point it at a site root that contains content/, site/templates/, and site/blueprints/.
   class Application
     def initialize(root:)
       @root = Pathname(root).expand_path
+      @runtime = Runtime.new(@root)
     end
 
     def call(env)
@@ -19,7 +19,7 @@ module Sumi
       return text_response(400, "Bad request", method) if path.nil?
 
       if path == "/panel" || path.start_with?("/panel/")
-        return Panel.new(root: @root, path: path).call(env)
+        return Panel.new(root: @root, path: path, runtime: @runtime).call(env)
       end
 
       unless %w[GET HEAD].include?(method)
@@ -29,9 +29,9 @@ module Sumi
       canonical = path == "/home" ? "/" : path
       return redirect(canonical) if raw != canonical
 
-      site = Site.load(@root)
+      site = @runtime.site
       if (page = site.find(path))
-        html = Renderer.new(site.templates).render(page: page, site: site)
+        html = @runtime.render(page, site)
         return text_response(200, html, method, "content-type" => "text/html; charset=utf-8")
       end
 
@@ -40,7 +40,7 @@ module Sumi
       end
 
       if (error_page = site.error_page)
-        html = Renderer.new(site.templates).render(page: error_page, site: site)
+        html = @runtime.render(error_page, site)
         return text_response(404, html, method, "content-type" => "text/html; charset=utf-8")
       end
 

@@ -33,7 +33,7 @@ module Sumi
       @fields = document.fields
       @body = document.body
 
-      directories = child_directories(@content)
+      directories, drafts = directories_in(@content)
       home_dir = directories.find { |dir| slug_for(dir.basename.to_s) == "home" }
       error_dir = directories.find { |dir| slug_for(dir.basename.to_s) == "error" }
       others = directories.reject { |dir| dir == home_dir || dir == error_dir }
@@ -47,7 +47,7 @@ module Sumi
 
       if @home
         # Top-level pages live next to home, so their drafts live in content/_drafts.
-        attach_drafts(@home, @content)
+        attach_drafts(@home, drafts)
         @home.freeze_tree
         index(@home)
       else
@@ -106,18 +106,17 @@ module Sumi
       directory = @root.join("site/blueprints")
       loaded = {}
       if directory.directory?
-        directory.children.sort_by { |child| child.basename.to_s }.each do |child|
-          next unless blueprint_file?(child)
-
-          blueprint = Blueprint.read(child)
+        files = []
+        each_entry(directory) do |name, path, stat|
+          files << path if stat.file? && name.end_with?(".yml") && !name.start_with?(".")
+        end
+        files.sort_by! { |path| path.basename.to_s }
+        files.each do |path|
+          blueprint = Blueprint.read(path)
           loaded[blueprint.name] = blueprint
         end
       end
       @blueprints = loaded.freeze
-    end
-
-    def blueprint_file?(path)
-      path.file? && !path.symlink? && path.extname == ".yml" && !path.basename.to_s.start_with?(".")
     end
 
     def index(page)
@@ -134,7 +133,25 @@ module Sumi
     def build_page(dir, parent:, url:, draft: false)
       name = dir.basename.to_s
       number, slug = split_name(name)
-      file = content_file(dir)
+      markdown = []
+      media = []
+      directories = []
+      drafts = nil
+      each_entry(dir) do |entry_name, path, stat|
+        if stat.directory?
+          if entry_name == "_drafts"
+            drafts = path
+          elsif !entry_name.start_with?(".")
+            directories << path
+          end
+        elsif stat.file? && entry_name.end_with?(".md")
+          markdown << path
+        elsif stat.file? && !entry_name.start_with?(".")
+          media << path
+        end
+      end
+
+      file = content_file(dir, markdown)
       document = Document.read(file)
       page = Page.new(
         fields: document.fields,
@@ -155,27 +172,68 @@ module Sumi
         parent&.add_child(page)
       end
 
-      media_files(dir).each do |media|
-        filename = media.basename.to_s
-        page.add_file(Media.new(name: filename, url: media_url(page.url, filename), path: media))
+      media.sort_by! { |path| path.basename.to_s }
+      media.each do |item|
+        filename = item.basename.to_s
+        page.add_file(Media.new(name: filename, url: media_url(page.url, filename), path: item))
       end
 
-      child_directories(dir).each do |child|
+      directories.each do |child|
         child_slug = slug_for(child.basename.to_s)
         child_url = draft ? nil : join_url(page.url, child_slug)
         build_page(child, parent: page, url: child_url, draft: draft)
       end
-      attach_drafts(page, dir)
+      attach_drafts(page, drafts)
 
       page
     end
 
-    def attach_drafts(page, dir)
-      drafts = dir.join("_drafts")
-      return unless drafts.directory? && !drafts.symlink?
+    def attach_drafts(page, drafts)
+      return unless drafts
 
-      child_directories(drafts).each do |child|
-        build_page(child, parent: page, url: nil, draft: true)
+      each_entry(drafts) do |name, path, stat|
+        next unless stat.directory?
+        next if name.start_with?(".") || name == "_drafts"
+
+        build_page(path, parent: page, url: nil, draft: true)
+      end
+    end
+
+    def directories_in(dir)
+      directories = []
+      drafts = nil
+      each_entry(dir) do |name, path, stat|
+        next unless stat.directory?
+        next if name.start_with?(".")
+
+        if name == "_drafts"
+          drafts = path
+        else
+          directories << path
+        end
+      end
+      [directories, drafts]
+    end
+
+    def each_entry(dir)
+      Dir.each_child(dir.to_s) do |name|
+        path = dir.join(name)
+        stat = File.lstat(path.to_s)
+        next if stat.symlink?
+
+        yield name, path, stat
+      end
+    end
+
+    def content_file(dir, files)
+      files.sort_by! { |path| path.basename.to_s }
+      if files.empty?
+        raise ContentError, "No content file in #{dir}"
+      elsif files.size > 1
+        names = files.map { |path| path.basename.to_s }.join(", ")
+        raise ContentError, "More than one content file in #{dir}: #{names}"
+      else
+        files.first
       end
     end
 
@@ -183,34 +241,6 @@ module Sumi
       return if page_url.nil?
 
       join_url(page_url, filename)
-    end
-
-    def content_file(dir)
-      files = dir.children.select { |child| content_file?(child) }.sort_by { |child| child.basename.to_s }
-      if files.empty?
-        raise ContentError, "No content file in #{dir}"
-      elsif files.size > 1
-        names = files.map { |child| child.basename.to_s }.join(", ")
-        raise ContentError, "More than one content file in #{dir}: #{names}"
-      else
-        files.first
-      end
-    end
-
-    def content_file?(path)
-      path.file? && !path.symlink? && path.extname == ".md"
-    end
-
-    def media_files(dir)
-      dir.children.select { |child| media_file?(child) }.sort_by { |child| child.basename.to_s }
-    end
-
-    def media_file?(path)
-      path.file? && !path.symlink? && path.extname != ".md" && !path.basename.to_s.start_with?(".")
-    end
-
-    def child_directories(dir)
-      dir.children.select { |child| child.directory? && !child.symlink? && !child.basename.to_s.start_with?(".") && child.basename.to_s != "_drafts" }
     end
 
     def split_name(name)
