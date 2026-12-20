@@ -54,6 +54,33 @@ class SiteTest < Minitest::Test
     assert_equal @root.join("content/about/about.md"), page.content_path
   end
 
+  def test_a_page_names_its_cover_and_lists_the_other_images
+    png = [
+      "89504e470d0a1a0a0000000d4948445200000002000000030806000000" \
+      "9d7408660000000a49444154789c6360000002000100" \
+      "05fe02fe0000000049454e44ae426082"
+    ].pack("H*")
+    @root = Sumi::Fixture.site do |site|
+      site.page("home/home", "Welcome.")
+      site.page("look/look", "Look.", title: "Look", image: "b-cover.png", alt: "The cover", alts: { "a-detail.png" => "A detail" })
+      site.file("content/look/a-detail.png", png)
+      site.file("content/look/b-cover.png", png)
+      site.file("content/look/notes.txt", "not an image")
+    end
+
+    page = Sumi::Site.load(@root).find("/look")
+
+    assert_equal ["a-detail.png", "b-cover.png"], page.images.map(&:name)
+    assert_equal "b-cover.png", page.image.name
+    assert_equal ["b-cover.png", "a-detail.png"], page.gallery.map(&:name)
+    assert_equal "The cover", page.image.alt
+    assert_equal "A detail", page.file("a-detail.png").alt
+    assert_equal 2, page.image.width
+    assert_equal 3, page.image.height
+    assert_equal 3, page.files.size
+    assert_nil page.file("notes.txt").width
+  end
+
   def test_reads_a_field_as_a_method
     @root = Sumi::Fixture.site do |site|
       site.page("home/home", "Welcome.", title: "Home", intro: "Hello")

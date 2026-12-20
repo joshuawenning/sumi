@@ -1,8 +1,7 @@
 require_relative "markdown"
+require_relative "media"
 
 module Sumi
-  Media = Struct.new(:name, :url, :path, keyword_init: true)
-
   class Page
     attr_reader :slug, :url, :template, :children, :drafts, :files, :parent, :body, :fields, :directory, :content_path, :sort_number
 
@@ -50,6 +49,32 @@ module Sumi
       @files << file
     end
 
+    def file(name)
+      @files.find { |item| item.name == name.to_s }
+    end
+
+    def images
+      @images ||= @files.select(&:image?).freeze
+    end
+
+    # The cover. Front matter names it with `image`. Otherwise the first image beside the page.
+    def image
+      chosen = @fields["image"]
+      if chosen.is_a?(String) && !chosen.strip.empty?
+        found = file(chosen.strip)
+        return found if found&.image?
+      end
+
+      images.first
+    end
+
+    def gallery
+      cover = image
+      return images unless cover
+
+      [cover, *images.reject { |item| item.name == cover.name }]
+    end
+
     def sort_key
       [@sort_number.nil? ? 1 : 0, @sort_number || 0, @sort_name]
     end
@@ -77,6 +102,7 @@ module Sumi
       @drafts.sort_by!(&:sort_key)
       @drafts.freeze
       @files.freeze
+      images
       @children.each(&:freeze_tree)
       @drafts.each(&:freeze_tree)
       self

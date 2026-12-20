@@ -8,7 +8,7 @@ module Sumi
     Field = Struct.new(:name, :type, keyword_init: true)
     Body = Struct.new(:type, keyword_init: true)
 
-    FIELD_TYPES = %w[text].freeze
+    FIELD_TYPES = %w[image text].freeze
     BODY_TYPES = %w[markdown].freeze
 
     attr_reader :name, :fields, :body

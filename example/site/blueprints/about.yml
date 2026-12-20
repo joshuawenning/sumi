@@ -1,5 +1,9 @@
 fields:
   title:
     type: text
+  image:
+    type: image
+  alt:
+    type: text
 body:
   type: markdown

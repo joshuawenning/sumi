@@ -175,7 +175,12 @@ module Sumi
       media.sort_by! { |path| path.basename.to_s }
       media.each do |item|
         filename = item.basename.to_s
-        page.add_file(Media.new(name: filename, url: media_url(page.url, filename), path: item))
+        page.add_file(Media.new(
+          name: filename,
+          url: media_url(page.url, filename),
+          path: item,
+          alt: alt_for(document.fields, filename)
+        ))
       end
 
       directories.each do |child|
@@ -235,6 +240,19 @@ module Sumi
       else
         files.first
       end
+    end
+
+    def alt_for(fields, filename)
+      alts = fields["alts"]
+      if alts.is_a?(Hash)
+        text = alts[filename] || alts[filename.to_sym]
+        return text if text.is_a?(String) && !text.strip.empty?
+      end
+
+      return unless fields["image"] == filename
+
+      alt = fields["alt"]
+      alt if alt.is_a?(String) && !alt.strip.empty?
     end
 
     def media_url(page_url, filename)

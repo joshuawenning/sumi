@@ -14,7 +14,20 @@
     <% @blueprint.fields.each do |field| %>
       <div class="field">
         <label class="field-label" for="field-<%= field.name %>"><%= label(field.name) %></label>
-        <input class="field-control" id="field-<%= field.name %>" name="fields[<%= field.name %>]" type="text" value="<%= @values[field.name] %>">
+        <% if field.type == "image" && @page %>
+          <% current = @values[field.name].to_s %>
+          <% names = @page.images.map(&:name) %>
+          <% names << current if !current.empty? && !names.include?(current) %>
+          <select class="field-control" id="field-<%= field.name %>" name="fields[<%= field.name %>]">
+            <option value="">None</option>
+            <% names.each do |name| %>
+              <option<% if name == current %> selected<% end %> value="<%= name %>"><%= name %></option>
+            <% end %>
+          </select>
+          <p class="field-help">A file beside this page.</p>
+        <% else %>
+          <input class="field-control" id="field-<%= field.name %>" name="fields[<%= field.name %>]" type="text" value="<%= @values[field.name] %>">
+        <% end %>
       </div>
     <% end %>
     <% if @blueprint.body %>

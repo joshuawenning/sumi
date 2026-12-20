@@ -71,6 +71,14 @@ body:
 
 In a template, `page.title` is the field, `page.text` is the body rendered to HTML, and `page.children` are the child pages. `<%= %>` is escaped. Print the rendered body with `<%== page.text %>`. Other front-matter fields are available the same way, as `page.intro` or `page["intro"]`.
 
+Images stay beside the page, the same as any other file. `page.images` is those image files, in filename order. `page.image` is the cover: the file named by the `image` field, or the first image if that field is empty. `page.gallery` is the cover, then the rest. An image has `url`, `alt`, `width`, and `height`. Alt text comes from `alts`, a mapping of filename to text, or from `alt` when the file is the cover. A blueprint field of type `image` is a choice of the files beside that page.
+
+```erb
+<% page.gallery.each do |image| %>
+  <img alt="<%= image.alt %>" height="<%= image.height %>" src="<%= image.url %>" width="<%= image.width %>">
+<% end %>
+```
+
 `config.ru` mounts the site:
 
 ```ruby

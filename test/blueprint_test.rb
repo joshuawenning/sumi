@@ -16,6 +16,18 @@ class BlueprintTest < Minitest::Test
     assert_equal "markdown", blueprint.body.type
   end
 
+  def test_reads_an_image_field
+    blueprint = Sumi::Blueprint.parse(<<~YAML, name: "look")
+      fields:
+        title:
+          type: text
+        image:
+          type: image
+    YAML
+
+    assert_equal "image", blueprint.field("image").type
+  end
+
   def test_reads_a_site_blueprint_with_no_body
     blueprint = Sumi::Blueprint.parse(<<~YAML, name: "site")
       fields:

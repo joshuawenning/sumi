@@ -12,9 +12,8 @@
     </header>
     <main>
       <h1><%= page.title %></h1>
-      <% file = page.files.first %>
-      <% if file %>
-        <img src="<%= file.url %>" alt="<%= page.title %>">
+      <% if page.image %>
+        <img alt="<%= page.image.alt %>" height="<%= page.image.height %>" src="<%= page.image.url %>" width="<%= page.image.width %>">
       <% end %>
       <div class="text">
         <%== page.text %>

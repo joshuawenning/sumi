@@ -361,6 +361,35 @@ class PanelTest < Minitest::Test
     assert_includes get("/panel/pages/notes?removed=1")[2], "Removed."
   end
 
+  def test_an_image_field_lists_the_files_beside_the_page
+    png = [
+      "89504e470d0a1a0a0000000d4948445200000001000000010806000000" \
+      "1f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082"
+    ].pack("H*")
+    root = Sumi::Fixture.site do |site|
+      site.file("content/site.md", "---\ntitle: Sumi\n---\n")
+      site.page("home/home", "Welcome.")
+      site.page("look/look", "Look.", title: "Look", image: "cover.png")
+      site.file("content/look/cover.png", png)
+      site.template("default", "<%== page.text %>")
+      site.template("home", "<%== page.text %>")
+      site.template("look", "<%== page.text %>")
+      site.blueprint("default", PAGE)
+      site.blueprint("home", PAGE)
+      site.blueprint("look", "fields:\n  title:\n    type: text\n  image:\n    type: image\nbody:\n  type: markdown\n")
+      site.blueprint("site", "fields:\n  title:\n    type: text\n")
+    end
+    app = Sumi::Application.new(root: root)
+    status, _headers, body = app.call(Rack::MockRequest.env_for("/panel/pages/look"))
+    html = body.join
+
+    assert_equal 200, status
+    assert_includes html, '<select class="field-control" id="field-image" name="fields[image]">'
+    assert_includes html, '<option selected value="cover.png">cover.png</option>'
+  ensure
+    FileUtils.remove_entry(root) if root
+  end
+
   def test_unknown_panel_page_is_not_the_public_error_page
     status, _headers, body = get("/panel/pages/missing")
 
