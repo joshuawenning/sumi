@@ -718,7 +718,7 @@ module Sumi
 
     def nav_link(href, label, current)
       if current
-        %(<a aria-current="page" class="panel-nav-link" href="#{escape(href)}">#{escape(label)}</a>)
+        %(<a aria-current="page" class="panel-nav-link panel-nav-link-current" href="#{escape(href)}">#{escape(label)}</a>)
       else
         %(<a class="panel-nav-link" href="#{escape(href)}">#{escape(label)}</a>)
       end
@@ -797,8 +797,9 @@ module Sumi
         end
         view = page.url ? %(<a class="panel-view" href="#{escape(page.url)}">View</a>) : ""
         add = page.url ? %(<a class="panel-view" href="/panel/new?parent=#{escape(page.url)}">Add</a>) : ""
+        actions = view.empty? && add.empty? ? "" : %(<span class="panel-page-actions">#{view}#{add}</span>)
         children = tree(page.children)
-        %(<li class="panel-page"><a class="panel-page-link" href="#{escape(href)}">#{title}</a>#{url}#{view}#{add}#{children}#{draft_list(page)}</li>)
+        %(<li class="panel-page"><div class="panel-page-row"><a class="panel-page-link" href="#{escape(href)}">#{title}</a>#{url}#{actions}</div>#{children}#{draft_list(page)}</li>)
       end
 
       def draft_list(page)

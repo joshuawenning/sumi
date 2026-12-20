@@ -9,10 +9,14 @@
   <% if @site.home %>
     <ul class="panel-pages">
       <li class="panel-page">
-        <a class="panel-page-link" href="/panel/pages/home"><%= @site.home.title %></a>
-        <span class="panel-url">/</span>
-        <a class="panel-view" href="/">View</a>
-        <a class="panel-view" href="/panel/new?parent=/">Add</a>
+        <div class="panel-page-row">
+          <a class="panel-page-link" href="/panel/pages/home"><%= @site.home.title %></a>
+          <span class="panel-url">/</span>
+          <span class="panel-page-actions">
+            <a class="panel-view" href="/">View</a>
+            <a class="panel-view" href="/panel/new?parent=/">Add</a>
+          </span>
+        </div>
         <%== tree(@site.home.children) %>
         <%== draft_list(@site.home) %>
       </li>
