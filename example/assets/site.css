@@ -1,14 +1,35 @@
 :root {
-  color: #1c1917;
-  background: #f6f3ee;
-  font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+  color-scheme: light;
+  --color-paper: #f6f3ee;
+  --color-ink: #1c1917;
+  --color-quiet: #433e38;
+  --font-serif: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --text-2: .875rem;
+  --text-3: 1rem;
+  --text-5: 2.25rem;
+  --leading: 1.5;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3.5rem;
+  --space-8: 6rem;
+  --measure: 38rem;
 }
 
 body {
-  margin: 0 auto;
-  max-width: 38rem;
-  padding: 3.5rem 1.25rem 6rem;
-  line-height: 1.55;
+  max-width: var(--measure);
+  margin-block: 0;
+  margin-inline: auto;
+  padding-block: var(--space-7) var(--space-8);
+  padding-inline: 1.25rem;
+  color: var(--color-ink);
+  font-family: var(--font-serif);
+  font-size: var(--text-3);
+  line-height: var(--leading);
+  background-color: var(--color-paper);
 }
 
 a {
@@ -16,10 +37,10 @@ a {
 }
 
 header {
-  margin-bottom: 3.5rem;
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 0.82rem;
-  letter-spacing: 0.06em;
+  margin-block-end: var(--space-7);
+  font-family: var(--font-sans);
+  font-size: var(--text-2);
+  letter-spacing: .05em;
   text-transform: uppercase;
 }
 
@@ -28,36 +49,41 @@ header a {
 }
 
 h1 {
-  margin: 0 0 1rem;
+  margin-block: 0 var(--space-4);
+  margin-inline: 0;
+  font-size: var(--text-5);
   font-weight: 500;
-  font-size: 2.4rem;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
+  letter-spacing: -.025em;
+  line-height: 1.25;
 }
 
 img {
   display: block;
   width: 5.5rem;
   height: 5.5rem;
-  margin: 0 0 1.25rem;
+  margin-block: 0 var(--space-4);
+  margin-inline: 0;
 }
 
 .text > :first-child {
-  margin-top: 0;
+  margin-block-start: 0;
 }
 
 ul {
-  margin: 2rem 0 0;
-  padding: 0;
+  margin-block: var(--space-6) 0;
+  margin-inline: 0;
+  padding-block: 0;
+  padding-inline: 0;
   list-style: none;
 }
 
 li + li {
-  margin-top: 0.35rem;
+  margin-block-start: var(--space-2);
 }
 
 .back {
-  margin: 0 0 1rem;
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 0.85rem;
+  margin-block: 0 var(--space-4);
+  margin-inline: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-2);
 }
