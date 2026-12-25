@@ -1,12 +1,12 @@
 # Sumi
 
-Sumi is a flat-file site framework for Ruby. A site is a directory. Sumi reads it and renders HTML.
+> Flat-file CMS for Ruby
 
-A page is a folder. The folder's place in the tree is its URL, a leading number such as `1_` is only sort order, and the Markdown file's name selects the template. `about.md` uses `about.html.erb`, and `about.yml` describes the fields in that file. A missing template falls back to `default.html.erb`. Files that are not Markdown stay beside the page and are served from that page's URL.
+A site is a directory and Sumi reads it and renders HTML. A page is a folder. The folder's place in the tree is its URL, a leading number such as `1_` is only sort order, and the Markdown file's name selects the template. `about.md` uses `about.html.erb`, and `about.yml` describes the fields in that file. A missing template falls back to `default.html.erb`. Files that are not Markdown stay beside the page and are served from that page's URL.
 
 There is no database and no account system.
 
-## Run the example
+## Run the Example
 
 Ruby 3.2 or newer.
 
@@ -18,7 +18,7 @@ bundle exec rackup --host 127.0.0.1 --port 9292
 
 Open <http://127.0.0.1:9292>.
 
-## Site layout
+## Example Site Layout
 
 ```
 content/
